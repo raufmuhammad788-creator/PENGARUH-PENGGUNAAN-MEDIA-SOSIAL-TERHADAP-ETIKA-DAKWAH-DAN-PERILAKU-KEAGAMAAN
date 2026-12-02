@@ -1,0 +1,2451 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Flipbook - Studi Kasus | Muhammad Rauf (Universitas Andalas)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy-950: #061021;
+      --navy-900: #0B1E3D;
+      --navy-800: #132A4A;
+      --peach-500: #F4A28C;
+      --peach-400: #F7B7A6;
+      --peach-300: #F9C5B4;
+      --peach-100: #FDECE7;
+      --paper-bg: #FFFBF8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at 50% 35%, #1b3358 0%, #0b1930 62%, #050b16 100%);
+      color: #1e293b;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .font-serif-academic {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+
+    /* Subtle warm-navy backdrop lighting */
+    .desk-backdrop {
+      background-image:
+        radial-gradient(ellipse at 50% 25%, rgba(244, 162, 140, 0.14) 0%, transparent 65%),
+        radial-gradient(ellipse at 20% 80%, rgba(19, 42, 74, 0.45) 0%, transparent 60%),
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.012) 0px,
+          rgba(255, 255, 255, 0.012) 1px,
+          transparent 1px,
+          transparent 28px
+        );
+    }
+
+    /* Book 3D Stage */
+    .book-viewport {
+      perspective: 2600px;
+      transform-style: preserve-3d;
+    }
+
+    .book-wrapper {
+      position: relative;
+      transform-style: preserve-3d;
+      transition:
+        width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+        height 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow:
+        0 32px 64px -14px rgba(0, 0, 0, 0.78),
+        0 18px 36px -18px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(244, 162, 140, 0.32);
+      border-radius: 8px;
+      will-change: transform, width, height;
+    }
+
+    /* Realistic stacked paper edge thickness */
+    .book-wrapper::before,
+    .book-wrapper::after {
+      content: '';
+      position: absolute;
+      top: 5px;
+      bottom: 5px;
+      width: 9px;
+      background: repeating-linear-gradient(
+        to right,
+        #f3e8e2 0px,
+        #dfd0c8 1px,
+        #fffbf8 2px
+      );
+      z-index: -1;
+      border-radius: 2px;
+      transition: opacity 0.3s ease;
+    }
+    .book-wrapper::before {
+      left: -7px;
+      box-shadow: -3px 4px 10px rgba(0, 0, 0, 0.45);
+    }
+    .book-wrapper::after {
+      right: -7px;
+      box-shadow: 3px 4px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Center spine crease shadow in spread mode */
+    .spine-shadow {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 54px;
+      transform: translateX(-50%);
+      background: linear-gradient(
+        90deg,
+        rgba(11, 30, 61, 0) 0%,
+        rgba(11, 30, 61, 0.05) 30%,
+        rgba(11, 30, 61, 0.22) 50%,
+        rgba(11, 30, 61, 0.05) 70%,
+        rgba(11, 30, 61, 0) 100%
+      );
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    /* Individual Page Styling */
+    .book-page {
+      background-color: var(--paper-bg);
+      background-image: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.92) 0%,
+        rgba(253, 236, 231, 0.25) 100%
+      );
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .book-page-left {
+      border-top-left-radius: 8px;
+      border-bottom-left-radius: 8px;
+      border-right: 1px solid rgba(11, 30, 61, 0.09);
+    }
+
+    .book-page-right {
+      border-top-right-radius: 8px;
+      border-bottom-right-radius: 8px;
+    }
+
+    .book-page-single {
+      border-radius: 8px;
+    }
+
+    /* Hardcover Styling: Navy Blue (#0B1E3D / #132A4A) + Peach (#F4A28C / #F9C5B4) */
+    .hardcover-front {
+      background: linear-gradient(145deg, #0B1E3D 0%, #132A4A 58%, #08152C 100%);
+      color: #ffffff;
+      border: 2px solid rgba(244, 162, 140, 0.65);
+    }
+
+    .hardcover-back {
+      background: linear-gradient(145deg, #08152C 0%, #132A4A 52%, #0B1E3D 100%);
+      color: #ffffff;
+      border: 2px solid rgba(244, 162, 140, 0.65);
+    }
+
+    /* Ultra-Smooth 3D Animated Flipping Leaf */
+    .flip-leaf {
+      position: absolute;
+      top: 0;
+      width: 50%;
+      height: 100%;
+      transform-style: preserve-3d;
+      z-index: 40;
+      pointer-events: none;
+      will-change: transform;
+      transition: transform 0.82s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .flip-leaf.flip-next-start {
+      right: 0;
+      transform-origin: left center;
+      transform: rotateY(0deg);
+    }
+    .flip-leaf.flip-next-end {
+      right: 0;
+      transform-origin: left center;
+      transform: rotateY(-180deg);
+    }
+
+    .flip-leaf.flip-prev-start {
+      left: 0;
+      transform-origin: right center;
+      transform: rotateY(0deg);
+    }
+    .flip-leaf.flip-prev-end {
+      left: 0;
+      transform-origin: right center;
+      transform: rotateY(180deg);
+    }
+
+    /* Single Page Smooth 3D Flip Mode */
+    .flip-leaf-single {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      z-index: 40;
+      pointer-events: none;
+      will-change: transform, opacity;
+      transition:
+        transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.65s ease;
+    }
+    .flip-leaf-single.flip-next-start {
+      transform-origin: left center;
+      transform: rotateY(0deg);
+      opacity: 1;
+    }
+    .flip-leaf-single.flip-next-end {
+      transform-origin: left center;
+      transform: rotateY(-110deg);
+      opacity: 0;
+    }
+    .flip-leaf-single.flip-prev-start {
+      transform-origin: left center;
+      transform: rotateY(-110deg);
+      opacity: 0;
+    }
+    .flip-leaf-single.flip-prev-end {
+      transform-origin: left center;
+      transform: rotateY(0deg);
+      opacity: 1;
+    }
+
+    .flip-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      overflow: hidden;
+      background-color: var(--paper-bg);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.32);
+    }
+
+    .flip-face-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Soft dynamic paper sheen while turning */
+    .flip-face::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        rgba(11, 30, 61, 0.12) 0%,
+        rgba(255, 255, 255, 0.28) 28%,
+        rgba(244, 162, 140, 0.06) 72%,
+        rgba(11, 30, 61, 0.16) 100%
+      );
+      pointer-events: none;
+    }
+
+    /* Corner curl hover hint */
+    .page-corner-zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 44px;
+      z-index: 35;
+      cursor: pointer;
+      transition: background 0.25s ease;
+    }
+    .page-corner-zone:hover {
+      background: linear-gradient(90deg, transparent, rgba(244, 162, 140, 0.18));
+    }
+    .page-corner-left:hover {
+      background: linear-gradient(270deg, transparent, rgba(244, 162, 140, 0.18));
+    }
+
+    /* Custom Scrollbar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(11, 30, 61, 0.04);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(19, 42, 74, 0.26);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(244, 162, 140, 0.85);
+    }
+
+    .dark-scroll::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .dark-scroll::-webkit-scrollbar-thumb {
+      background: rgba(244, 162, 140, 0.45);
+      border-radius: 9999px;
+    }
+
+    /* Search Highlight */
+    mark.search-hl {
+      background-color: #F9C5B4;
+      color: #0B1E3D;
+      padding: 0 3px;
+      border-radius: 3px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col desk-backdrop">
+
+  <!-- TOP FLIPBUILDER TOOLBAR -->
+  <header class="h-14 bg-[#08152C]/95 backdrop-blur-md border-b border-[#F4A28C]/30 px-3 sm:px-5 flex items-center justify-between z-50 shadow-lg shrink-0">
+    <!-- Left: Brand & Title -->
+    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+      <button id="btnToggleTOC" title="Daftar Isi (Table of Contents)" class="p-2 rounded-lg bg-[#132A4A]/90 hover:bg-[#F4A28C]/20 text-[#F9C5B4] border border-[#F4A28C]/35 transition flex items-center gap-2 text-xs font-medium shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span class="hidden md:inline">Daftar Isi</span>
+      </button>
+
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-[#F4A28C] to-[#e08269] flex items-center justify-center text-[#0B1E3D] font-extrabold text-xs shadow shrink-0">
+          UA
+        </div>
+        <div class="truncate">
+          <h1 class="text-xs sm:text-sm font-semibold text-white truncate">Studi Kasus: Pengaruh Media Sosial terhadap Etika Dakwah</h1>
+          <p class="text-[10px] sm:text-[11px] text-[#F9C5B4]/85 truncate">Muhammad Rauf · NIM 2610932020 · Universitas Andalas (2026)</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Search Bar (Desktop) -->
+    <div class="hidden lg:flex items-center relative w-64 xl:w-72">
+      <svg class="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="m21 21-4.3-4.3"/></svg>
+      <input id="searchInputDesktop" type="text" placeholder="Cari kasus, dalil, statistik..." class="w-full bg-[#0B1E3D] text-xs text-white placeholder-slate-400 pl-9 pr-14 py-1.5 rounded-lg border border-slate-700 focus:border-[#F4A28C] focus:outline-none transition" />
+      <button id="btnClearSearchDesktop" class="hidden absolute right-2 text-[10px] bg-slate-700 hover:bg-slate-600 text-slate-200 px-1.5 py-0.5 rounded">Hapus</button>
+    </div>
+
+    <!-- Right: Action Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Quick Jump to Interactive Lab -->
+      <button id="btnJumpInteractive" title="Lompat Langsung ke Fitur Interaktif" class="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-[#F4A28C] to-[#f7b7a6] hover:brightness-105 text-[#0B1E3D] font-bold text-[11px] sm:text-xs shadow flex items-center gap-1.5 transition">
+        <span>✦</span>
+        <span class="hidden sm:inline">Fitur Interaktif</span>
+        <span class="sm:hidden">Lab</span>
+      </button>
+
+      <!-- Mobile Search Trigger -->
+      <button id="btnMobileSearch" title="Pencarian" class="lg:hidden p-2 rounded-lg bg-[#132A4A]/80 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="m21 21-4.3-4.3"/></svg>
+      </button>
+
+      <!-- View Mode Toggle (Single vs Spread) -->
+      <button id="btnViewMode" title="Ubah Mode Halaman (Tunggal / Ganda)" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#132A4A]/80 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs transition">
+        <svg class="w-4 h-4 text-[#F4A28C]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        <span id="viewModeLabel" class="hidden xl:inline">2 Halaman</span>
+      </button>
+
+      <!-- Sound Toggle -->
+      <button id="btnToggleSound" title="Suara Efek Halaman (Aktif/Nonaktif)" class="p-2 rounded-lg bg-[#132A4A]/80 hover:bg-slate-700 text-[#F9C5B4] border border-slate-700 transition">
+        <svg id="iconSoundOn" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
+        <svg id="iconSoundOff" class="w-4 h-4 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
+      </button>
+
+      <!-- Thumbnails Toggle -->
+      <button id="btnToggleThumbs" title="Panel Thumbnail Halaman" class="p-2 rounded-lg bg-[#132A4A]/80 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      </button>
+
+      <!-- Fullscreen Toggle -->
+      <button id="btnFullscreen" title="Layar Penuh (Fullscreen)" class="p-2 rounded-lg bg-[#132A4A]/80 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MOBILE SEARCH BAR DRAWER -->
+  <div id="mobileSearchDrawer" class="hidden bg-[#0B1E3D] border-b border-[#F4A28C]/25 px-4 py-2.5 z-40">
+    <div class="flex items-center gap-2">
+      <input id="searchInputMobile" type="text" placeholder="Cari kata kunci di seluruh halaman..." class="flex-1 bg-[#08152C] text-xs text-white placeholder-slate-400 px-3 py-2 rounded-lg border border-slate-700 focus:border-[#F4A28C] focus:outline-none" />
+      <button id="btnClearSearchMobile" class="px-3 py-2 rounded-lg bg-slate-700 text-xs text-white">Reset</button>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE AREA -->
+  <div class="flex-1 relative flex overflow-hidden">
+
+    <!-- LEFT SIDEBAR: TABLE OF CONTENTS & SEARCH RESULTS -->
+    <aside id="tocSidebar" class="w-72 sm:w-80 bg-[#08152C]/95 backdrop-blur-md border-r border-[#F4A28C]/25 flex flex-col z-40 transition-all duration-300 -ml-72 sm:-ml-80 shadow-2xl shrink-0">
+      <div class="p-3.5 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-[#F4A28C]"></span>
+          <h2 id="sidebarTitle" class="text-xs font-bold uppercase tracking-wider text-[#F9C5B4]">Daftar Isi (26 Halaman)</h2>
+        </div>
+        <button id="btnCloseTOC" class="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Search Status Banner inside Sidebar -->
+      <div id="searchResultsHeader" class="hidden px-3.5 py-2 bg-[#F4A28C]/15 border-b border-[#F4A28C]/25 text-[11px] text-[#F9C5B4] flex items-center justify-between">
+        <span id="searchMatchCount">0 hasil ditemukan</span>
+        <button id="btnResetSearchSidebar" class="underline hover:text-white">Tampilkan Semua</button>
+      </div>
+
+      <!-- TOC List -->
+      <div id="tocList" class="flex-1 overflow-y-auto dark-scroll p-2.5 space-y-1">
+        <!-- Populated by JS -->
+      </div>
+    </aside>
+
+    <!-- CENTER 3D FLIPBOOK STAGE -->
+    <main id="stageArea" class="flex-1 relative flex items-center justify-center p-2 sm:p-6 overflow-hidden">
+
+      <!-- Left Floating Navigation Arrow -->
+      <button id="btnPrevBig" title="Halaman Sebelumnya (Panah Kiri)" class="absolute left-2 sm:left-5 z-30 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#08152C]/85 hover:bg-[#F4A28C] text-white hover:text-[#0B1E3D] border border-[#F4A28C]/35 shadow-xl flex items-center justify-center transition transform hover:scale-105 disabled:opacity-30 disabled:pointer-events-none">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+      </button>
+
+      <!-- 3D Book Container -->
+      <div id="bookViewport" class="book-viewport flex items-center justify-center w-full h-full">
+        <div id="bookWrapper" class="book-wrapper flex relative">
+          <!-- Pages rendered dynamically here -->
+        </div>
+      </div>
+
+      <!-- Right Floating Navigation Arrow -->
+      <button id="btnNextBig" title="Halaman Berikutnya (Panah Kanan)" class="absolute right-2 sm:right-5 z-30 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#08152C]/85 hover:bg-[#F4A28C] text-white hover:text-[#0B1E3D] border border-[#F4A28C]/35 shadow-xl flex items-center justify-center transition transform hover:scale-105 disabled:opacity-30 disabled:pointer-events-none">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+      </button>
+
+      <!-- Toast Message Box -->
+      <div id="toastBox" class="pointer-events-none opacity-0 transition-opacity duration-300 absolute top-4 left-1/2 -translate-x-1/2 bg-[#08152C]/95 text-[#F9C5B4] border border-[#F4A28C]/45 px-4 py-2 rounded-full text-xs font-medium shadow-xl z-50">
+        Pesan notifikasi
+      </div>
+    </main>
+
+  </div>
+
+  <!-- BOTTOM THUMBNAIL STRIP (COLLAPSIBLE) -->
+  <div id="thumbnailDrawer" class="hidden bg-[#060f1e]/95 backdrop-blur-md border-t border-[#F4A28C]/25 px-4 py-2.5 z-40 shrink-0">
+    <div id="thumbnailStrip" class="flex items-center gap-2.5 overflow-x-auto dark-scroll pb-1">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+
+  <!-- BOTTOM FLIPBUILDER CONTROL BAR -->
+  <footer class="h-12 bg-[#08152C]/95 backdrop-blur-md border-t border-[#F4A28C]/25 px-3 sm:px-6 flex items-center justify-between z-50 shrink-0">
+    <!-- Left: First / Prev -->
+    <div class="flex items-center gap-1">
+      <button id="btnFirst" title="Halaman Pertama" class="p-1.5 rounded hover:bg-slate-800 text-slate-300 hover:text-[#F4A28C] disabled:opacity-30 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
+      </button>
+      <button id="btnPrev" title="Sebelumnya" class="p-1.5 rounded hover:bg-slate-800 text-slate-300 hover:text-[#F4A28C] disabled:opacity-30 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+      </button>
+    </div>
+
+    <!-- Center: Page Indicator & Jump Input -->
+    <div class="flex items-center gap-2 text-xs text-slate-200">
+      <span class="hidden sm:inline text-slate-400">Halaman</span>
+      <form id="pageJumpForm" class="flex items-center gap-1.5">
+        <input id="pageInput" type="text" value="1" aria-label="Nomor Halaman" class="w-14 text-center bg-[#0B1E3D] border border-slate-700 focus:border-[#F4A28C] rounded px-1.5 py-1 text-xs font-semibold text-[#F9C5B4] focus:outline-none" />
+        <span id="totalPagesLabel" class="text-slate-400">/ 26</span>
+      </form>
+      <div class="hidden md:flex items-center gap-1 ml-2">
+        <button id="btnNext" title="Berikutnya" class="p-1.5 rounded hover:bg-slate-800 text-slate-300 hover:text-[#F4A28C] disabled:opacity-30 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button id="btnLast" title="Halaman Terakhir" class="p-1.5 rounded hover:bg-slate-800 text-slate-300 hover:text-[#F4A28C] disabled:opacity-30 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Right: Zoom Controls -->
+    <div class="flex items-center gap-1.5">
+      <button id="btnZoomOut" title="Perkecil (Zoom Out)" class="p-1.5 rounded hover:bg-slate-800 text-slate-300 hover:text-[#F4A28C] transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="m21 21-4.3-4.3M8 11h6"/></svg>
+      </button>
+      <span id="zoomLabel" class="text-[11px] font-mono text-[#F9C5B4] w-10 text-center">100%</span>
+      <button id="btnZoomIn" title="Perbesar (Zoom In)" class="p-1.5 rounded hover:bg-slate-800 text-slate-300 hover:text-[#F4A28C] transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg>
+      </button>
+      <button id="btnZoomReset" title="Reset Ukuran" class="hidden sm:inline-block px-2 py-1 rounded bg-[#132A4A] hover:bg-slate-700 text-[10px] text-slate-300 border border-slate-700 transition">
+        Reset
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. SYNTHESIZED PAPER FLIP SOUND ENGINE (WEB AUDIO API)
+    // =========================================================================
+    class PaperAudio {
+      constructor() {
+        this.enabled = true;
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playFlip() {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+
+          const duration = 0.26;
+          const sampleRate = this.ctx.sampleRate;
+          const frameCount = Math.floor(sampleRate * duration);
+          const buffer = this.ctx.createBuffer(1, frameCount, sampleRate);
+          const data = buffer.getChannelData(0);
+
+          for (let i = 0; i < frameCount; i++) {
+            const t = i / frameCount;
+            const envelope = Math.sin(Math.PI * t) * Math.pow(1 - t, 0.72);
+            data[i] = (Math.random() * 2 - 1) * envelope;
+          }
+
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(580, this.ctx.currentTime);
+          filter.frequency.exponentialRampToValueAtTime(1750, this.ctx.currentTime + duration * 0.55);
+          filter.frequency.exponentialRampToValueAtTime(480, this.ctx.currentTime + duration);
+          filter.Q.value = 1.3;
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          noise.start();
+        } catch (err) {
+          // Ignore audio restriction if browser blocks autoplay
+        }
+      }
+    }
+
+    const paperAudio = new PaperAudio();
+
+    // =========================================================================
+    // 2. COMPLETE 26-PAGE CONTENT DATA (NAVY + PEACH THEME, CASES 2022-2026 & LAB)
+    // =========================================================================
+    const PAGES = [
+      // PAGE 1: FRONT COVER (BIRU TUA + PEACH)
+      {
+        num: 1,
+        section: "Sampul Depan",
+        title: "STUDI KASUS: Pengaruh Penggunaan Media Sosial terhadap Etika Dakwah dan Perilaku Keagamaan",
+        isCover: true,
+        render: () => `
+          <div class="h-full w-full hardcover-front p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+            <!-- Decorative Peach & Navy Geometric Accents -->
+            <div class="absolute inset-3 border border-[#F4A28C]/45 rounded-md pointer-events-none"></div>
+            <div class="absolute top-0 right-0 w-44 h-44 bg-gradient-to-bl from-[#F4A28C]/25 via-[#F9C5B4]/10 to-transparent rounded-bl-full pointer-events-none"></div>
+            <div class="absolute bottom-0 left-0 w-48 h-48 bg-gradient-to-tr from-[#F4A28C]/20 via-transparent to-transparent rounded-tr-full pointer-events-none"></div>
+
+            <!-- Top Header: Emblem & Institution -->
+            <div class="relative z-10 flex flex-col items-center text-center pt-1">
+              <div class="w-16 h-16 sm:w-20 sm:h-20 mb-2.5 flex items-center justify-center">
+                <svg viewBox="0 0 120 130" class="w-full h-full drop-shadow-lg">
+                  <path d="M12 15 L108 15 L108 72 C108 102 60 122 60 122 C60 122 12 102 12 72 Z" fill="#0B1E3D" stroke="#F4A28C" stroke-width="4"/>
+                  <path d="M20 23 L100 23 L100 70 C100 94 60 112 60 112 C60 112 20 94 20 70 Z" fill="#132A4A" stroke="#F9C5B4" stroke-width="1.5"/>
+                  <circle cx="60" cy="54" r="22" fill="#15803d" opacity="0.92"/>
+                  <rect x="57" y="64" width="6" height="22" fill="#F4A28C"/>
+                  <path d="M60 32 C65 40 65 47 60 51 C55 47 55 40 60 32 Z" fill="#ef4444"/>
+                  <path d="M32 92 Q60 104 88 92" stroke="#F4A28C" stroke-width="3" fill="none"/>
+                </svg>
+              </div>
+              <span class="text-[10px] sm:text-xs font-bold tracking-[0.22em] text-[#F9C5B4] uppercase">Universitas Andalas</span>
+              <span class="mt-2 inline-block px-3.5 py-0.5 rounded-full bg-[#F4A28C] text-[#0B1E3D] text-[10px] font-extrabold tracking-widest uppercase shadow">
+                Laporan Studi Kasus · Edisi 2026
+              </span>
+            </div>
+
+            <!-- Center Main Title -->
+            <div class="relative z-10 my-auto text-center px-2">
+              <div class="w-14 h-0.5 bg-[#F4A28C] mx-auto mb-4"></div>
+              <h1 class="font-serif-academic text-lg sm:text-2xl font-bold leading-snug text-white drop-shadow">
+                Pengaruh Penggunaan Media Sosial terhadap Etika Dakwah dan Perilaku Keagamaan
+              </h1>
+              <p class="mt-2.5 text-[11px] sm:text-xs text-[#F9C5B4] font-medium">
+                Telaah Data Digital Indonesia, Studi Kasus 2022–2026 &amp; Penilaian Dalil Islam
+              </p>
+              <div class="w-14 h-0.5 bg-[#F4A28C] mx-auto mt-4"></div>
+            </div>
+
+            <!-- Bottom Author & Affiliation -->
+            <div class="relative z-10 text-center pb-1 space-y-1.5">
+              <div class="inline-block px-4 py-1.5 rounded-xl bg-[#132A4A]/90 border border-[#F4A28C]/35">
+                <p class="text-sm sm:text-base font-bold text-[#F9C5B4]">Muhammad Rauf</p>
+                <p class="text-[11px] font-mono text-slate-200">NIM 2610932020</p>
+              </div>
+              <div class="pt-1.5 text-[10px] sm:text-xs text-slate-300 leading-relaxed">
+                <p class="font-medium text-white">Program Studi Teknik Industri, Fakultas Teknik</p>
+                <p class="text-[#F4A28C]">Universitas Andalas, Padang · 2026</p>
+              </div>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 2: HALAMAN PENGANTAR & RINGKASAN EKSEKUTIF
+      {
+        num: 2,
+        section: "Pengantar",
+        title: "Halaman Judul & Ringkasan Eksekutif Penelitian",
+        render: () => `
+          <div class="space-y-3 text-xs leading-relaxed text-slate-700">
+            <div class="p-3 rounded-xl bg-gradient-to-r from-[#0B1E3D] to-[#132A4A] text-white border-l-4 border-[#F4A28C]">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#F9C5B4] block mb-1">Ringkasan Eksekutif</span>
+              <p class="text-[11.5px] text-slate-100 leading-relaxed">
+                Pergeseran dakwah dari mimbar konvensional ke ruang digital di Indonesia (dengan <strong>229,43–230 juta pengguna internet</strong>) menghadirkan peluang syiar yang masif sekaligus tantangan etika yang serius. Kajian ini menelaah <strong>empat fenomena dakwah digital periode 2022–2026</strong> menggunakan enam indikator dalil Al-Qur’an, hadis, serta regulasi nasional.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-2.5 rounded-lg bg-[#FDECE7]/60 border border-[#F4A28C]/50">
+                <span class="text-[10px] font-bold uppercase text-[#0B1E3D] block mb-0.5">Fokus Utama</span>
+                <p class="text-[11px] text-slate-700">Menilai adab penyampai dakwah, budaya verifikasi (<em>tabayyun</em>), dan respons perilaku keagamaan publik.</p>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[#FDECE7]/60 border border-[#F4A28C]/50">
+                <span class="text-[10px] font-bold uppercase text-[#0B1E3D] block mb-0.5">Fitur Buku Digital</span>
+                <p class="text-[11px] text-slate-700">Dilengkapi grafik data 2025–2026, kartu arsip dokumentasi kasus, matriks dalil, serta <strong>3 Lab Interaktif</strong> di halaman 23–25.</p>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-lg bg-white border border-slate-200 shadow-sm space-y-1 text-[11px]">
+              <div class="font-bold text-[#0B1E3D] border-b border-slate-100 pb-1">Identitas Dokumen Akademik</div>
+              <div class="flex justify-between"><span class="text-slate-500">Penulis:</span><span class="font-semibold text-[#0B1E3D]">Muhammad Rauf (NIM 2610932020)</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">Program Studi:</span><span class="font-medium text-slate-700">Teknik Industri, Fakultas Teknik</span></div>
+              <div class="flex justify-between"><span class="text-slate-500">Institusi:</span><span class="font-medium text-slate-700">Universitas Andalas, Padang (2026)</span></div>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 3: LATAR BELAKANG
+      {
+        num: 3,
+        section: "Pendahuluan",
+        title: "Latar Belakang: Dakwah Berpindah ke Layar",
+        render: () => `
+          <div class="space-y-2.5 text-xs leading-relaxed text-slate-700">
+            <div class="p-2.5 rounded-lg bg-[#0B1E3D]/5 border-l-4 border-[#0B1E3D]">
+              <h3 class="font-bold text-[#0B1E3D] text-xs uppercase tracking-wide mb-0.5">Peluang Ruang Digital</h3>
+              <p class="text-[11.5px]">Media sosial (WhatsApp, Instagram, Facebook, YouTube, TikTok, X) menjadi ruang syiar, diskusi keagamaan, dan pembentukan identitas religius. Menurut <strong>Campbell (2010)</strong>, otoritas keagamaan dinegosiasikan ulang karena siapa pun dapat menjadi penyampai pesan.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-[#FDECE7]/80 border-l-4 border-[#F4A28C]">
+              <h3 class="font-bold text-[#0B1E3D] text-xs uppercase tracking-wide mb-0.5">Persoalan Logika Platform</h3>
+              <p class="text-[11.5px]">Pesan dakwah berjalan dalam logika platform yang cepat, ringkas, dan mengejar perhatian. Ceramah panjang dipotong menjadi klip pendek, candaan spontan tersebar tanpa konteks, dan kolom komentar kerap jauh dari adab.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-center">
+              <div class="flex-1 bg-slate-50 p-2 rounded border border-slate-200 w-full">
+                <span class="text-[9.5px] font-bold text-slate-400 block">MIMBAR KONVENSIONAL</span>
+                <span class="font-semibold text-[#0B1E3D] text-[11px]">Masjid, majelis taklim, pengajian tatap muka</span>
+              </div>
+              <div class="text-[#F4A28C] font-extrabold text-lg">→</div>
+              <div class="flex-1 bg-[#0B1E3D] text-white p-2 rounded w-full">
+                <span class="text-[9.5px] font-bold text-[#F9C5B4] block">LAYAR DIGITAL</span>
+                <span class="font-semibold text-[11px]">Klip video pendek, live streaming, kutipan, infografis</span>
+              </div>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-[#0B1E3D] text-white">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#F4A28C] block mb-0.5">Pertanyaan Inti</span>
+              <p class="text-[11.5px]">Sejauh mana hikmah, nasihat baik, kelembutan, dan kejujuran informasi tetap terjaga saat dakwah berpindah ke ruang digital, dan bagaimana ruang itu membentuk perilaku keagamaan penggunanya?</p>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 4: DATA PENGGUNA MEDIA SOSIAL INDONESIA (2025-2026)
+      {
+        num: 4,
+        section: "Data Digital Indonesia",
+        title: "Data Pengguna Internet & Media Sosial Indonesia (2025–2026)",
+        render: () => `
+          <div class="space-y-2.5 text-xs">
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="p-2.5 rounded-xl bg-[#0B1E3D] text-white border border-[#F4A28C]/30">
+                <div class="text-sm sm:text-base font-extrabold text-[#F4A28C]">229,43–230 jt</div>
+                <div class="text-[9.5px] text-slate-300 leading-tight mt-0.5">Pengguna internet (penetrasi 80,5%–80,66%, APJII 2025–2026)</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[#132A4A] text-white border border-[#F4A28C]/30">
+                <div class="text-sm sm:text-base font-extrabold text-[#F4A28C]">180–240 jt</div>
+                <div class="text-[9.5px] text-slate-300 leading-tight mt-0.5">180 jt identitas (DataReportal 2026) hingga 240 jt aktif lintas akun</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[#0B1E3D] text-white border border-[#F4A28C]/30">
+                <div class="text-sm sm:text-base font-extrabold text-[#F4A28C]">25,54%</div>
+                <div class="text-[9.5px] text-slate-300 leading-tight mt-0.5">Generasi Z mendominasi; alasan utama akses adalah media sosial</div>
+              </div>
+            </div>
+
+            <!-- Interactive-styled Horizontal Bar Chart: Aplikasi Paling Banyak Dipakai -->
+            <div class="p-3 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <div class="flex justify-between items-center mb-2">
+                <span class="text-[11px] font-bold text-[#0B1E3D] uppercase">Aplikasi Paling Banyak Dipakai Masyarakat Indonesia</span>
+                <span class="text-[9.5px] text-slate-400">Survei 2025–2026</span>
+              </div>
+              <div class="space-y-1.5 text-[11px]">
+                <div>
+                  <div class="flex justify-between mb-0.5"><span class="font-semibold text-[#0B1E3D]">1. WhatsApp <span class="text-[9.5px] font-normal text-slate-500">(dibuka ±31 kali/hari)</span></span><span class="font-bold text-[#0B1E3D]">90,8% – 92,7%</span></div>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-[#0B1E3D] to-[#F4A28C] rounded-full" style="width: 92.7%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-0.5"><span class="font-semibold text-[#0B1E3D]">2. Instagram</span><span class="font-bold text-[#0B1E3D]">82,4% – 84,0%</span></div>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-[#0B1E3D] to-[#F4A28C] rounded-full" style="width: 84%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-0.5"><span class="font-semibold text-[#0B1E3D]">3. Facebook</span><span class="font-bold text-[#0B1E3D]">81,0%</span></div>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-[#0B1E3D] to-[#F4A28C] rounded-full" style="width: 81%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-0.5"><span class="font-semibold text-[#0B1E3D]">4. YouTube</span><span class="font-bold text-[#0B1E3D]">80,3%</span></div>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-[#0B1E3D] to-[#F4A28C] rounded-full" style="width: 80.3%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between mb-0.5"><span class="font-semibold text-[#0B1E3D]">5. TikTok <span class="text-[9.5px] font-normal text-rose-600">(paling sering diakses: 31,8% APJII 2026)</span></span><span class="font-bold text-[#0B1E3D]">78,4%</span></div>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-[#0B1E3D] to-[#F4A28C] rounded-full" style="width: 78.4%"></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 5: PETA PLATFORM PENYEBARAN & IKLAN DAKWAH
+      {
+        num: 5,
+        section: "Data Digital Indonesia",
+        title: "Peta Platform Penyebaran & Iklan Konten Dakwah",
+        render: () => `
+          <div class="space-y-2.5 text-[10.5px]">
+            <div class="overflow-x-auto rounded-lg border border-slate-200">
+              <table class="w-full text-left border-collapse leading-tight">
+                <thead>
+                  <tr class="bg-[#0B1E3D] text-[#F9C5B4]">
+                    <th class="p-1.5 border-b border-slate-700">Platform</th>
+                    <th class="p-1.5 border-b border-slate-700">Jangkauan Iklan</th>
+                    <th class="p-1.5 border-b border-slate-700">Format &amp; Ekosistem Dakwah</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                  <tr>
+                    <td class="p-1.5 font-bold text-[#0B1E3D]">TikTok</td>
+                    <td class="p-1.5 font-bold text-rose-700">180 juta<br><span class="text-[9px] font-normal text-slate-500">pengguna dewasa</span></td>
+                    <td class="p-1.5 text-slate-600">Klip ceramah singkat (15–60 dtk), <em>FYP</em> viral, dai muda (Kadam Sidik, Risyad Baya'sud, Syam Elmarusy). Paling rentan pemotongan konteks.</td>
+                  </tr>
+                  <tr class="bg-[#FDECE7]/35">
+                    <td class="p-1.5 font-bold text-[#0B1E3D]">YouTube</td>
+                    <td class="p-1.5 font-bold text-[#0B1E3D]">151 juta<br><span class="text-[9px] font-normal text-slate-500">jangkauan iklan</span></td>
+                    <td class="p-1.5 text-slate-600">Kajian penuh (30–90 mnt), siaran langsung pengajian akbar, <em>podcast</em> religi, dan iklan kampanye wakaf/sedekah.</td>
+                  </tr>
+                  <tr>
+                    <td class="p-1.5 font-bold text-[#0B1E3D]">Facebook</td>
+                    <td class="p-1.5 font-bold text-[#0B1E3D]">121 juta<br><span class="text-[9px] font-normal text-slate-500">jangkauan iklan</span></td>
+                    <td class="p-1.5 text-slate-600">Grup majelis taklim, <em>live</em> selawatan daerah, serta sebaran ulang video potong lintas generasi.</td>
+                  </tr>
+                  <tr class="bg-[#FDECE7]/35">
+                    <td class="p-1.5 font-bold text-[#0B1E3D]">Instagram</td>
+                    <td class="p-1.5 font-bold text-[#0B1E3D]">108 juta<br><span class="text-[9px] font-normal text-slate-500">jangkauan iklan</span></td>
+                    <td class="p-1.5 text-slate-600">Infografis dalil, poster kajian, dan <em>Reels</em> (akun seperti @beraniberhijrah, @nuonline_id).</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-[#0B1E3D] text-slate-200 text-[11px] leading-snug">
+              <strong class="text-[#F4A28C]">Catatan Metodologis (Kemp, 2025):</strong> Angka jangkauan iklan mencerminkan potensi audiens iklan aktif (bukan pengguna unik tunggal karena satu individu dapat memiliki beberapa akun).
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 6: RUMUSAN & BATASAN MASALAH
+      {
+        num: 6,
+        section: "Pendahuluan",
+        title: "Rumusan Masalah dan Batasan Masalah",
+        render: () => `
+          <div class="space-y-2.5 text-xs leading-relaxed">
+            <div class="p-3 rounded-xl bg-[#0B1E3D] text-white shadow border-l-4 border-[#F4A28C]">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#F9C5B4] block mb-1">Rumusan Masalah</span>
+              <p class="text-[11.5px] text-slate-100">
+                Bagaimana pengaruh penggunaan media sosial terhadap etika dakwah dan perilaku keagamaan, ditinjau berdasarkan dalil Al-Qur’an dan hadis serta ditelaah melalui studi kasus dakwah di media sosial Indonesia (2022–2026), yang mencakup <strong>sikap dan tutur kata penyampai dakwah</strong>, <strong>kualitas dan verifikasi informasi</strong>, serta <strong>perilaku keagamaan pengguna dalam merespons konten</strong>?
+              </p>
+            </div>
+
+            <div class="space-y-2">
+              <div class="p-2.5 rounded-lg bg-white border border-slate-200 flex gap-2.5 items-start">
+                <span class="px-2 py-0.5 rounded bg-[#F4A28C]/30 text-[#0B1E3D] font-bold text-[10px] shrink-0 mt-0.5">Batasan 1</span>
+                <div>
+                  <strong class="text-[#0B1E3D] block text-xs">Platform Kajian</strong>
+                  <p class="text-[11px] text-slate-600">TikTok, YouTube, Instagram, dan Facebook sebagai ruang publik terbuka; grup percakapan tertutup tidak dibahas mendalam.</p>
+                </div>
+              </div>
+
+              <div class="p-2.5 rounded-lg bg-white border border-slate-200 flex gap-2.5 items-start">
+                <span class="px-2 py-0.5 rounded bg-[#F4A28C]/30 text-[#0B1E3D] font-bold text-[10px] shrink-0 mt-0.5">Batasan 2</span>
+                <div>
+                  <strong class="text-[#0B1E3D] block text-xs">Rentang Kasus 5 Tahun (2022–2026)</strong>
+                  <p class="text-[11px] text-slate-600">Mengkaji kasus utama Gus Miftah (akhir 2024) serta 3 kasus pembanding/pendukung (2022, 2025, 2026) yang terdokumentasi di media kredibel.</p>
+                </div>
+              </div>
+
+              <div class="p-2.5 rounded-lg bg-white border border-slate-200 flex gap-2.5 items-start">
+                <span class="px-2 py-0.5 rounded bg-[#F4A28C]/30 text-[#0B1E3D] font-bold text-[10px] shrink-0 mt-0.5">Batasan 3</span>
+                <div>
+                  <strong class="text-[#0B1E3D] block text-xs">Sifat Data</strong>
+                  <p class="text-[11px] text-slate-600">Dokumentasi pemberitaan, pernyataan resmi, laporan statistik, dan literatur dalil; tidak menilai keimanan personal tokoh.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 7: TUJUAN & MANFAAT PENELITIAN
+      {
+        num: 7,
+        section: "Pendahuluan",
+        title: "Tujuan dan Manfaat Penelitian",
+        render: () => `
+          <div class="grid grid-cols-1 gap-2.5 text-xs leading-snug">
+            <div class="p-3 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <h3 class="font-bold text-[#0B1E3D] uppercase tracking-wider text-[11px] mb-2 border-b border-[#F4A28C] pb-1">Tujuan Penelitian</h3>
+              <div class="space-y-2 text-[11.5px]">
+                <div class="flex gap-2 items-start">
+                  <span class="w-5 h-5 rounded-full bg-[#0B1E3D] text-[#F9C5B4] font-bold text-[10px] flex items-center justify-center shrink-0">1</span>
+                  <p class="text-slate-700">Memetakan bentuk penggunaan media sosial dalam dakwah dan penyebaran pesan keagamaan di Indonesia.</p>
+                </div>
+                <div class="flex gap-2 items-start">
+                  <span class="w-5 h-5 rounded-full bg-[#0B1E3D] text-[#F9C5B4] font-bold text-[10px] flex items-center justify-center shrink-0">2</span>
+                  <p class="text-slate-700">Menganalisis pengaruh media sosial terhadap etika dakwah melalui empat kasus (2022–2026) berdasarkan dalil Al-Qur’an dan hadis.</p>
+                </div>
+                <div class="flex gap-2 items-start">
+                  <span class="w-5 h-5 rounded-full bg-[#0B1E3D] text-[#F9C5B4] font-bold text-[10px] flex items-center justify-center shrink-0">3</span>
+                  <p class="text-slate-700">Menganalisis pengaruhnya terhadap perilaku keagamaan pengguna serta merumuskan pedoman praktis dakwah beretika.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-[#0B1E3D] text-white">
+              <h3 class="font-bold text-[#F4A28C] uppercase tracking-wider text-[11px] mb-2 border-b border-[#F4A28C]/30 pb-1">Manfaat Penelitian</h3>
+              <div class="space-y-1.5 text-[11px]">
+                <div><strong class="text-[#F9C5B4]">• Pendakwah &amp; Lembaga Dakwah:</strong> <span class="text-slate-200">Pedoman menjaga adab panggung, kelembutan lisan, dan mitigasi potongan video.</span></div>
+                <div><strong class="text-[#F9C5B4]">• Masyarakat &amp; Warganet:</strong> <span class="text-slate-200">Meningkatkan literasi <em>tabayyun</em> dan adab berkomentar agar tidak terjerumus penghakiman massal.</span></div>
+                <div><strong class="text-[#F9C5B4]">• Akademisi &amp; Peneliti:</strong> <span class="text-slate-200">Model matriks penilaian etika dakwah digital berbasis dalil dan studi kasus multi-tahun.</span></div>
+              </div>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 8: LANDASAN TEORITIS
+      {
+        num: 8,
+        section: "Landasan Kajian",
+        title: "Landasan Teoritis: Komunikasi & Agama Digital",
+        render: () => `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] leading-snug">
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+              <div class="font-bold text-[#0B1E3D] border-b border-[#F4A28C] pb-0.5 mb-1">Nasrullah (2015)</div>
+              <p class="text-slate-600">Media sosial bersifat partisipatif; pengguna menjadi produsen sekaligus penyebar pesan. Melemahnya <em>gatekeeper</em> membuat mutu pesan bergantung pada etika pengguna.</p>
+            </div>
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+              <div class="font-bold text-[#0B1E3D] border-b border-[#F4A28C] pb-0.5 mb-1">Hjarvard (2008)</div>
+              <p class="text-slate-600"><strong>Mediatisasi agama:</strong> media menjadi sumber utama pengalaman keagamaan; logika media (ringkas, dramatis, emosional) memengaruhi cara agama dipahami.</p>
+            </div>
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+              <div class="font-bold text-[#0B1E3D] border-b border-[#F4A28C] pb-0.5 mb-1">Campbell (2010, 2013)</div>
+              <p class="text-slate-600"><strong>Agama digital:</strong> praktik daring dan luring saling terhubung; otoritas keagamaan dinegosiasikan ulang oleh audiens yang aktif.</p>
+            </div>
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+              <div class="font-bold text-[#0B1E3D] border-b border-[#F4A28C] pb-0.5 mb-1">Bandura (1977)</div>
+              <p class="text-slate-600"><strong>Pembelajaran sosial:</strong> perilaku dibentuk lewat pengamatan model. Penceramah menjadi figur teladan yang tutur katanya ditiru audiens.</p>
+            </div>
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+              <div class="font-bold text-[#0B1E3D] border-b border-[#F4A28C] pb-0.5 mb-1">Aziz (2017)</div>
+              <p class="text-slate-600"><strong>Unsur dakwah:</strong> <em>da’i, mad’u, maddah, wasilah, thariqah, atsar</em>. Media sosial adalah <em>wasilah</em>; etika mengatur <em>thariqah</em> (metode) dan <em>maddah</em> (materi).</p>
+            </div>
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+              <div class="font-bold text-[#0B1E3D] border-b border-[#F4A28C] pb-0.5 mb-1">Van Dijck (2013)</div>
+              <p class="text-slate-600"><strong>Platform tidak netral:</strong> arsitektur algoritma mendorong viralitas dan keterlibatan emosional dibanding kedalaman pesan.</p>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 9: LANDASAN SPIRITUAL & YURIDIS
+      {
+        num: 9,
+        section: "Landasan Kajian",
+        title: "Landasan Spiritual (Dalil) dan Yuridis",
+        render: () => `
+          <div class="space-y-2.5 text-xs leading-snug">
+            <div class="p-2.5 rounded-xl bg-[#0B1E3D] text-white">
+              <h3 class="text-[#F4A28C] font-bold uppercase tracking-wider text-[10.5px] mb-1">✦ Landasan Spiritual (Al-Qur’an &amp; Hadis)</h3>
+              <ul class="space-y-1 text-[11px] text-slate-200 list-disc pl-4">
+                <li><strong>QS. An-Nahl: 125</strong> — Dakwah dengan hikmah, nasihat baik, dan bantahan yang santun.</li>
+                <li><strong>QS. Ali Imran: 159 &amp; Thaha: 43–44</strong> — Kelembutan (<em>rifq</em>) dan larangan bersikap kasar.</li>
+                <li><strong>QS. Al-Hujurat: 6 &amp; Al-Isra: 36</strong> — Kewajiban meneliti kabar (<em>tabayyun</em>) dan larangan bicara tanpa ilmu.</li>
+                <li><strong>QS. Al-Hujurat: 11–12 &amp; HR. Bukhari–Muslim</strong> — Larangan mengolok-olok (<em>sukhriyah</em>); berkata baik atau diam.</li>
+                <li><strong>QS. Ash-Shaff: 2–3 &amp; HR. Muslim 1017</strong> — Keteladanan ucapan dan dampak <em>sunnah hasanah/sayyi’ah</em>.</li>
+              </ul>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-[#FDECE7]/65 border border-[#F4A28C]/50">
+              <h3 class="text-[#0B1E3D] font-bold uppercase tracking-wider text-[10.5px] mb-1">⚖ Landasan Yuridis &amp; Fatwa</h3>
+              <ul class="space-y-1 text-[11px] text-slate-700 list-disc pl-4">
+                <li><strong>UUD 1945</strong> Pasal 28E ayat (2)–(3), Pasal 28J ayat (2), dan Pasal 29 ayat (2).</li>
+                <li><strong>UU ITE (UU 1/2024):</strong> Pasal 28 ayat (2) ujaran kebencian berbasis agama; ayat (3) berita bohong.</li>
+                <li><strong>KUHP Baru (UU 1/2023):</strong> Tindak pidana terhadap agama mulai Pasal 300 (berlaku 2026).</li>
+                <li><strong>Fatwa MUI No. 24 Tahun 2017:</strong> Melarang ghibah, fitnah, namimah, perundungan, ujaran kebencian, serta mewajibkan <em>tabayyun</em> di media sosial.</li>
+              </ul>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 10: TABEL 2.1 INDIKATOR PENILAIAN DALIL
+      {
+        num: 10,
+        section: "Landasan Kajian",
+        title: "Instrumen Penilaian: Enam Indikator Etika Dakwah",
+        render: () => `
+          <div class="overflow-x-auto rounded-lg border border-slate-200">
+            <table class="w-full text-left border-collapse text-[10px] leading-tight">
+              <thead>
+                <tr class="bg-[#0B1E3D] text-[#F9C5B4]">
+                  <th class="p-1.5 border-b border-slate-700 w-6 text-center">No</th>
+                  <th class="p-1.5 border-b border-slate-700">Prinsip Etika</th>
+                  <th class="p-1.5 border-b border-slate-700">Dalil Rujukan</th>
+                  <th class="p-1.5 border-b border-slate-700">Indikator Operasional di Medsos</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 bg-white">
+                <tr>
+                  <td class="p-1.5 text-center font-bold">1</td>
+                  <td class="p-1.5 font-semibold text-[#0B1E3D]">Hikmah &amp; Nasihat Baik</td>
+                  <td class="p-1.5 text-slate-600">QS. An-Nahl: 125</td>
+                  <td class="p-1.5 text-slate-700">Pesan kontekstual, mendidik, tidak menyerang pribadi audiens</td>
+                </tr>
+                <tr class="bg-[#FDECE7]/35">
+                  <td class="p-1.5 text-center font-bold">2</td>
+                  <td class="p-1.5 font-semibold text-[#0B1E3D]">Kelembutan (<em>Rifq</em>)</td>
+                  <td class="p-1.5 text-slate-600">QS. Ali Imran: 159; HR. Muslim</td>
+                  <td class="p-1.5 text-slate-700">Nada dan diksi santun, tidak merendahkan meski saat bercanda</td>
+                </tr>
+                <tr>
+                  <td class="p-1.5 text-center font-bold">3</td>
+                  <td class="p-1.5 font-semibold text-[#0B1E3D]">Verifikasi (<em>Tabayyun</em>)</td>
+                  <td class="p-1.5 text-slate-600">QS. Al-Hujurat: 6; Al-Isra: 36</td>
+                  <td class="p-1.5 text-slate-700">Keutuhan konteks &amp; sumber diperiksa sebelum menyebar/menghakimi</td>
+                </tr>
+                <tr class="bg-[#FDECE7]/35">
+                  <td class="p-1.5 text-center font-bold">4</td>
+                  <td class="p-1.5 font-semibold text-[#0B1E3D]">Menjaga Lisan &amp; Tulisan</td>
+                  <td class="p-1.5 text-slate-600">QS. Al-Hujurat: 11–12; Qaf: 18</td>
+                  <td class="p-1.5 text-slate-700">Bebas olok-olok (<em>sukhriyah</em>), umpatan, ghibah, dan ujaran kebencian</td>
+                </tr>
+                <tr>
+                  <td class="p-1.5 text-center font-bold">5</td>
+                  <td class="p-1.5 font-semibold text-[#0B1E3D]">Keteladanan &amp; <em>Islah</em></td>
+                  <td class="p-1.5 text-slate-600">QS. Ash-Shaff: 2–3; Fushshilat: 33</td>
+                  <td class="p-1.5 text-slate-700">Keselarasan ucapan-sikap; kesediaan mengakui salah dan memperbaiki diri</td>
+                </tr>
+                <tr class="bg-[#FDECE7]/35">
+                  <td class="p-1.5 text-center font-bold">6</td>
+                  <td class="p-1.5 font-semibold text-[#0B1E3D]">Tanggung Jawab Dampak</td>
+                  <td class="p-1.5 text-slate-600">QS. Ali Imran: 104; HR. Muslim 1017</td>
+                  <td class="p-1.5 text-slate-700">Memperhitungkan jejak digital &amp; efek berantai (<em>sunnah hasanah/sayyi’ah</em>)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        `
+      },
+
+      // PAGE 11: METODE PENELITIAN
+      {
+        num: 11,
+        section: "Metode Penelitian",
+        title: "Metode Penelitian & Teknik Analisis Kasus",
+        render: () => `
+          <div class="space-y-2.5 text-[11px] leading-snug">
+            <div class="grid grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-lg bg-[#0B1E3D] text-white">
+                <strong class="text-[#F4A28C] block mb-0.5">Pendekatan &amp; Desain</strong>
+                <p class="text-slate-200">Kualitatif studi kasus multi-peristiwa (Yin, 2018) dengan analisis normatif-teologis (dalil) dan netnografi nonpartisipan (Kozinets, 2015).</p>
+              </div>
+              <div class="p-2.5 rounded-lg bg-[#132A4A] text-white">
+                <strong class="text-[#F4A28C] block mb-0.5">Lokasi &amp; Waktu</strong>
+                <p class="text-slate-200">Ruang digital Indonesia (TikTok, YouTube, Instagram, Facebook, portal berita nasional) &amp; studi pustaka di Universitas Andalas (2026).</p>
+              </div>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1">
+              <strong class="text-[#0B1E3D] block">Tahapan Analisis (Miles, Huberman &amp; Saldaña):</strong>
+              <p class="text-slate-600"><strong>1) Kondensasi Data:</strong> Menyusun kronologi faktual 4 kasus (2022–2026) dari arsip berita kredibel. <strong>2) Penyajian Matriks:</strong> Memetakan temuan kasus pada 6 indikator dalil. <strong>3) Triangulasi &amp; Verifikasi:</strong> Membandingkan rekaman utuh, pernyataan resmi, dan fatwa ulama.</p>
+            </div>
+
+            <div class="p-2 rounded-lg bg-[#FDECE7] border border-[#F4A28C] flex items-center justify-around text-center font-bold text-[10.5px]">
+              <span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">Sejalan</span>
+              <span class="px-2 py-1 rounded bg-amber-100 text-amber-800 border border-amber-300">Sebagian Sejalan</span>
+              <span class="px-2 py-1 rounded bg-rose-100 text-rose-800 border border-rose-300">Tidak Sejalan</span>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 12: KASUS 1 (GUS MIFTAH) - KRONOLOGI DETAIL
+      {
+        num: 12,
+        section: "Studi Kasus 2022–2026",
+        title: "Kasus 1 (Utama · Akhir 2024): Gus Miftah & Penjual Es Teh",
+        render: () => `
+          <div class="space-y-2 text-[11px] leading-snug">
+            <div class="px-2.5 py-1.5 rounded-lg bg-[#0B1E3D] text-[#F9C5B4] font-semibold flex justify-between items-center">
+              <span>Tokoh: Miftah Maulana Habiburrahman (Gus Miftah)</span>
+              <span class="text-[9.5px] bg-[#F4A28C] text-[#0B1E3D] px-2 py-0.5 rounded font-bold">Kasus Utama</span>
+            </div>
+
+            <div class="relative pl-4 border-l-2 border-[#F4A28C] space-y-2 my-1">
+              <div class="relative">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#0B1E3D] border-2 border-[#F4A28C] absolute -left-[21px] top-1"></span>
+                <span class="font-bold text-[#0B1E3D] bg-[#FDECE7] px-1.5 py-0.5 rounded text-[9.5px]">22 Okt 2024</span>
+                <p class="text-slate-700 mt-0.5">Dilantik Presiden Prabowo Subianto sebagai Utusan Khusus Presiden Bidang Kerukunan Beragama dan Pembinaan Sarana Keagamaan.</p>
+              </div>
+              <div class="relative">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#0B1E3D] border-2 border-[#F4A28C] absolute -left-[21px] top-1"></span>
+                <span class="font-bold text-[#0B1E3D] bg-[#FDECE7] px-1.5 py-0.5 rounded text-[9.5px]">20 Nov 2024</span>
+                <p class="text-slate-700 mt-0.5">Dalam acara <em>Magelang Bersholawat</em> di Lapangan Drh. Soepardi, Sawitan, Mungkid, Magelang, melontarkan ucapan kasar (<em>“Masih? Ya jual sana, go*k!”</em>) kepada penjual es teh Sunhaji yang disambut tawa di panggung.</p>
+              </div>
+              <div class="relative">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#0B1E3D] border-2 border-[#F4A28C] absolute -left-[21px] top-1"></span>
+                <span class="font-bold text-[#0B1E3D] bg-[#FDECE7] px-1.5 py-0.5 rounded text-[9.5px]">2–3 Des 2024</span>
+                <p class="text-slate-700 mt-0.5">Video viral masif di TikTok, X, dan Instagram; memicu teguran Istana (Seskab/PCO), kritik tokoh agama (Gus Mus, Inayah Wahid), serta petisi daring &gt;217.000 tanda tangan.</p>
+              </div>
+              <div class="relative">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#0B1E3D] border-2 border-[#F4A28C] absolute -left-[21px] top-1"></span>
+                <span class="font-bold text-[#0B1E3D] bg-[#FDECE7] px-1.5 py-0.5 rounded text-[9.5px]">4 Des 2024</span>
+                <p class="text-slate-700 mt-0.5">Mendatangi kediaman Sunhaji di Dusun Gesari, Banyusari, Grabag, Magelang untuk meminta maaf secara langsung.</p>
+              </div>
+              <div class="relative">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#0B1E3D] border-2 border-[#F4A28C] absolute -left-[21px] top-1"></span>
+                <span class="font-bold text-white bg-[#0B1E3D] px-1.5 py-0.5 rounded text-[9.5px]">6 Des 2024</span>
+                <p class="text-slate-700 mt-0.5">Mengumumkan pengunduran diri dari jabatan Utusan Khusus Presiden di Ponpes Ora Aji, Sleman, setelah 46 hari menjabat.</p>
+              </div>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 13: DOKUMENTASI FAKTA KASUS 1
+      {
+        num: 13,
+        section: "Dokumentasi Arsip",
+        title: "Kartu Dokumentasi Fakta: Kasus Magelang (2024)",
+        render: () => `
+          <div class="space-y-2 text-[10.5px] leading-snug">
+            <div class="p-2.5 rounded-xl bg-white border-l-4 border-[#0B1E3D] shadow-sm">
+              <div class="flex justify-between items-center text-[9.5px] text-slate-400 mb-1">
+                <span class="font-bold text-[#0B1E3D] uppercase">Arsip 1 · Rekaman Video &amp; Berita Nasional</span>
+                <span>detikJateng / Kompas (Des 2024)</span>
+              </div>
+              <p class="text-slate-700 italic">
+                “Dalam rekaman siaran langsung kanal YouTube pengajian di Sawitan, Magelang, penceramah menegur penjual es teh yang berdiri di tengah jemaah dengan nada tinggi dan kata umpatan sebelum tertawa bersama rekan di panggung. Ekspresi terdiam sang pedagang memicu simpati luas warganet.”
+              </p>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-[#FDECE7]/55 border-l-4 border-[#F4A28C]">
+              <div class="flex justify-between items-center text-[9.5px] text-slate-500 mb-1">
+                <span class="font-bold text-[#0B1E3D] uppercase">Arsip 2 · Pernyataan Resmi Istana (PCO)</span>
+                <span>4 Desember 2024</span>
+              </div>
+              <p class="text-slate-700">
+                Kepala Kantor Komunikasi Kepresidenan (PCO) Hasan Nasbi menyatakan Presiden telah menegur Gus Miftah melalui Sekretaris Kabinet Mayor Teddy Indra Wijaya karena pemerintah menjunjung tinggi adab dan penghormatan terhadap rakyat kecil pekerja keras.
+              </p>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-[#0B1E3D] text-white">
+              <div class="flex justify-between items-center text-[9.5px] text-[#F9C5B4] mb-1">
+                <span class="font-bold uppercase">Arsip 3 · Kutipan Pernyataan Pengunduran Diri</span>
+                <span>Sleman, 6 Desember 2024</span>
+              </div>
+              <p class="text-slate-200 italic">
+                “Keputusan ini saya ambil bukan karena ditekan siapa pun, melainkan sebagai bentuk rasa cinta, hormat, dan tanggung jawab saya kepada Bapak Presiden serta seluruh masyarakat Indonesia. Saya berjanji akan lebih berhati-hati dalam bertutur kata.”
+              </p>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 14: KASUS 2 (2022 - VIRAL KEMBALI 2024)
+      {
+        num: 14,
+        section: "Studi Kasus 2022–2026",
+        title: "Kasus 2 (2022–2024): Jejak Digital Candaan Panggung & Kontroversi Lama",
+        render: () => `
+          <div class="space-y-2.5 text-[11px] leading-snug">
+            <div class="p-2.5 rounded-lg bg-[#0B1E3D] text-white">
+              <span class="text-[9.5px] font-bold uppercase text-[#F4A28C] block">Fenomena Jejak Digital (Digital Footprint)</span>
+              <p class="text-slate-200 mt-0.5">Viralnya satu peristiwa di media sosial memicu warganet menggali arsip lama (<em>digital digging</em>) sehingga rekaman tahun 2022 kembali ramai diperbincangkan pada akhir 2024.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1.5">
+              <div class="font-bold text-[#0B1E3D] text-xs">Kronologi Dua Arsip Tahun 2022:</div>
+              <div class="text-slate-700">
+                <span class="font-bold text-[#0B1E3D]">• 18 Februari 2022 (Pentas Wayang Kulit Sleman):</span> Rekaman candaan panggung Gus Miftah terhadap seniman senior <strong>Yati Pesek</strong> yang dinilai mengandung diksi merendahkan fisik dan martabat perempuan kembali beredar luas pada Desember 2024 dan menuai kritik budayawan.
+              </div>
+              <div class="text-slate-700">
+                <span class="font-bold text-[#0B1E3D]">• Juni 2022 (Polemik “Rendang Tidak Punya Agama”):</span> Potongan pernyataan dalam wawancara media terkait kasus rendang babi memicu perdebatan teologis dan budaya karena disampaikan dengan gaya retorika provokatif yang terlepas dari konteks utuhnya.
+              </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-[#FDECE7]/70 border-l-4 border-[#F4A28C] text-[10.5px]">
+              <strong class="text-[#0B1E3D] block mb-0.5">Dokumentasi Fakta (Arsip Media Nasional, Des 2024):</strong>
+              <p class="text-slate-700">Terekam dalam arsip kanal YouTube pagelaran seni budaya dan pemberitaan Tempo/Kompas bahwa unggahan lama tetap tersimpan permanen di server platform (karakter <em>arsip</em> menurut Nasrullah, 2015) dan dapat diaktifkan kembali kapan saja oleh audiens.</p>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 15: KASUS 3 (NOVEMBER 2025 - GUS ELHAM YAHYA)
+      {
+        num: 15,
+        section: "Studi Kasus 2022–2026",
+        title: "Kasus 3 (November 2025): Polemik Potongan Video Gus Elham Yahya",
+        render: () => `
+          <div class="space-y-2 text-[11px] leading-snug">
+            <div class="px-2.5 py-1 rounded-lg bg-[#132A4A] text-[#F9C5B4] font-semibold flex justify-between items-center">
+              <span>Tokoh: Mohammad Elham Yahya Luqman (Kediri)</span>
+              <span class="text-[9.5px] bg-[#F4A28C] text-[#0B1E3D] px-2 py-0.5 rounded font-bold">Nov 2025</span>
+            </div>
+
+            <div class="space-y-1.5 text-slate-700">
+              <div class="p-2 rounded bg-white border border-slate-200">
+                <strong class="text-[#0B1E3D]">Kronologi Peristiwa:</strong> Pada awal November 2025, potongan video pendek berdurasi kurang dari satu menit yang memperlihatkan interaksi penceramah muda Kediri, Gus Elham Yahya, dengan anak-anak jemaah di panggung majelis beredar masif di TikTok dan X.
+              </div>
+              <div class="p-2 rounded bg-white border border-slate-200">
+                <strong class="text-[#0B1E3D]">Eskalasi Viral &amp; Respons Lembaga:</strong> Berdasarkan pemantauan media sosial (Binokular, Nov 2025), topik ini meraih <strong>lebih dari 345 juta jangkauan audiens</strong> dengan tagar <em>#GusElham</em>. Kementerian Agama, Komisi VIII DPR RI, dan MUI menyoroti pentingnya batas adab, perlindungan anak, dan kehati-hatian penceramah saat berinteraksi di depan kamera.
+              </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-[#0B1E3D] text-white text-[10.5px]">
+              <span class="font-bold text-[#F4A28C] uppercase block mb-0.5">Dokumentasi Fakta &amp; Klarifikasi (Nov 2025):</span>
+              <p class="text-slate-200">
+                Dalam klarifikasi resminya yang diberitakan Antara dan detikJatim (Nov 2025), pihak majelis menyatakan video tersebut merupakan potongan singkat tanpa konteks tradisi kasih sayang pesantren, sekaligus mengakui perlunya menjaga batas kepantasan visual agar tidak menimbulkan syubhat di ruang publik digital.
+              </p>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 16: KASUS 4 (OKTOBER 2026 - HABIB ALWI ASSEGAF)
+      {
+        num: 16,
+        section: "Studi Kasus 2022–2026",
+        title: "Kasus 4 (Oktober 2026): Kontroversi Kelakar Ceramah Habib Alwi Assegaf",
+        render: () => `
+          <div class="space-y-2 text-[11px] leading-snug">
+            <div class="px-2.5 py-1 rounded-lg bg-[#132A4A] text-[#F9C5B4] font-semibold flex justify-between items-center">
+              <span>Tokoh: Habib Alwi bin Abdurrahman Assegaf</span>
+              <span class="text-[9.5px] bg-[#F4A28C] text-[#0B1E3D] px-2 py-0.5 rounded font-bold">Okt 2026</span>
+            </div>
+
+            <div class="space-y-1.5 text-slate-700">
+              <div class="p-2 rounded bg-white border border-slate-200">
+                <strong class="text-[#0B1E3D]">Kronologi Peristiwa:</strong> Pada pertengahan Oktober 2026, rekaman ceramah yang menampilkan kelakar dan candaan bernada merendahkan terhadap jemaah perempuan serta lansia di sebuah majelis viral di Instagram Reels dan TikTok.
+              </div>
+              <div class="p-2 rounded bg-white border border-slate-200">
+                <strong class="text-[#0B1E3D]">Respons Otoritas Keagamaan:</strong> Majelis Ulama Indonesia (MUI) merespons tegas dengan mendorong evaluasi panggung dakwah terhadap penceramah yang menjadikan penghinaan sebagai bahan tawa. Pada <strong>21 Oktober 2026</strong>, Kementerian Agama merilis imbauan resmi agar seluruh majelis taklim menjaga kemuliaan mimbar dari ujaran nir-empati.
+              </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-[#FDECE7]/75 border-l-4 border-[#0B1E3D] text-[10.5px]">
+              <span class="font-bold text-[#0B1E3D] uppercase block mb-0.5">Dokumentasi Fakta (Rilis Kemenag &amp; MUI, Okt 2026):</span>
+              <p class="text-slate-700">
+                Dokumentasi siaran pers Kemenag (21/10/2026) menegaskan bahwa dakwah Islam bertujuan memuliakan manusia (<em>takrim al-insan</em>), sehingga humor dalam ceramah tidak boleh mengorbankan kehormatan kelompok rentan seperti lansia dan perempuan.
+              </p>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 17: MATRIKS PENILAIAN 4 KASUS BERDASARKAN DALIL ISLAM
+      {
+        num: 17,
+        section: "Penilaian Dalil Islam",
+        title: "Matriks Penilaian 4 Kasus (2022–2026) Berdasarkan Dalil",
+        render: () => `
+          <div class="space-y-2 text-[9.5px] leading-tight">
+            <div class="overflow-x-auto rounded-lg border border-slate-200">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#0B1E3D] text-[#F9C5B4]">
+                    <th class="p-1.5 border-b border-slate-700">Kasus (Tahun)</th>
+                    <th class="p-1.5 border-b border-slate-700">Hikmah &amp; <em>Rifq</em></th>
+                    <th class="p-1.5 border-b border-slate-700">Lisan &amp; <em>Sukhriyah</em></th>
+                    <th class="p-1.5 border-b border-slate-700"><em>Tabayyun</em> &amp; <em>Islah</em></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                  <tr>
+                    <td class="p-1.5 font-bold text-[#0B1E3D]">1. Gus Miftah &amp; Penjual Es Teh (2024)</td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">Tidak Sejalan</span><br><span class="text-slate-500">Umpatan kasar di depan umum (QS. An-Nahl: 125; Ali Imran: 159)</span></td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">Tidak Sejalan</span><br><span class="text-slate-500">Mengolok rakyat kecil (QS. Al-Hujurat: 11)</span></td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">Sejalan (Pemulihan)</span><br><span class="text-slate-500">Minta maaf langsung &amp; mundur dari jabatan (QS. Ash-Shaff: 2–3)</span></td>
+                  </tr>
+                  <tr class="bg-[#FDECE7]/35">
+                    <td class="p-1.5 font-bold text-[#0B1E3D]">2. Arsip Yati Pesek &amp; Polemik 2022</td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">Tidak Sejalan</span><br><span class="text-slate-500">Candaan merendahkan martabat sesama</span></td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">Tidak Sejalan</span><br><span class="text-slate-500">Diksi vulgar tidak pantas di mimbar</span></td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Sebagian Sejalan</span><br><span class="text-slate-500">Pelajaran jejak digital abadi (QS. Qaf: 18)</span></td>
+                  </tr>
+                  <tr>
+                    <td class="p-1.5 font-bold text-[#0B1E3D]">3. Potongan Video Gus Elham (2025)</td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Sebagian Sejalan</span><br><span class="text-slate-500">Kurang sensitif terhadap norma visual publik</span></td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">Sejalan</span><br><span class="text-slate-500">Tidak ada ujaran kebencian atau hinaan lisan</span></td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Sebagian Sejalan</span><br><span class="text-slate-500">Publik tergesa menghakimi tanpa tabayyun (QS. Al-Hujurat: 6)</span></td>
+                  </tr>
+                  <tr class="bg-[#FDECE7]/35">
+                    <td class="p-1.5 font-bold text-[#0B1E3D]">4. Kelakar Habib Alwi Assegaf (2026)</td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">Tidak Sejalan</span><br><span class="text-slate-500">Mengabaikan kelembutan (<em>rifq</em>) pada lansia</span></td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">Tidak Sejalan</span><br><span class="text-slate-500">Humor merendahkan jemaah perempuan</span></td>
+                    <td class="p-1.5"><span class="px-1 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">Sejalan (Koreksi)</span><br><span class="text-slate-500">Koreksi ulama/MUI sebagai <em>amar ma'ruf</em></span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="text-[9.5px] text-slate-500 italic">
+              *Catatan Etis: Penilaian berlaku pada peristiwa tutur/tindakan publik yang terdokumentasi, bukan penghakiman atas keimanan personal.
+            </p>
+          </div>
+        `
+      },
+
+      // PAGE 18: SINTESIS MAKNA PENILAIAN ISLAM
+      {
+        num: 18,
+        section: "Penilaian Dalil Islam",
+        title: "Sintesis Penilaian Islam: Humor, Sukhriyah, dan Tabayyun",
+        render: () => `
+          <div class="space-y-2.5 text-[11px] leading-snug">
+            <div class="p-2.5 rounded-lg bg-white border-l-4 border-rose-600 shadow-sm">
+              <h4 class="font-bold text-[#0B1E3D] text-xs mb-0.5">1. Batas Candaan dalam Islam (Larangan <em>Sukhriyah</em>)</h4>
+              <p class="text-slate-600">Islam tidak melarang candaan yang benar dan menggembirakan, namun <strong>QS. Al-Hujurat: 11</strong> secara tegas mengharamkan <em>sukhriyah</em> (mengolok-olok atau merendahkan martabat pihak lain demi memancing tawa), terlebih kepada pedagang kecil, perempuan, dan lansia (Kasus 1, 2, dan 4).</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border-l-4 border-amber-500 shadow-sm">
+              <h4 class="font-bold text-[#0B1E3D] text-xs mb-0.5">2. Kewajiban <em>Tabayyun</em> terhadap Klip Potongan</h4>
+              <p class="text-slate-600">Kasus 3 (Gus Elham, 2025) membuktikan bahwa algoritma media sosial sering menyebarkan klip terpotong tanpa konteks utuh. Sesuai <strong>QS. Al-Hujurat: 6</strong> dan <strong>Fatwa MUI 24/2017</strong>, audiens wajib memeriksa konteks sebelum melontarkan penghakiman massal.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-[#0B1E3D] text-white border-l-4 border-[#F4A28C]">
+              <h4 class="font-bold text-[#F9C5B4] text-xs mb-0.5">3. Keteladanan Taubat &amp; Pertanggungjawaban Publik</h4>
+              <p class="text-slate-200">Pengakuan salah secara terbuka, permintaan maaf langsung kepada korban, dan kesediaan mundur dari jabatan (Kasus 1) merupakan implementasi nyata <strong>QS. Al-Hujurat: 11</strong> (taubat sebagai pemulihan) dan <strong>QS. Ash-Shaff: 2–3</strong>.</p>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 19: PENGARUH TERHADAP ETIKA DAKWAH (DUA ARAH)
+      {
+        num: 19,
+        section: "Analisis Pengaruh",
+        title: "Pengaruh Media Sosial terhadap Etika Dakwah (Dua Arah)",
+        render: () => `
+          <div class="space-y-2.5 text-[11px] leading-snug">
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200">
+              <h4 class="font-bold text-[#0B1E3D] text-xs mb-0.5">1. Visibilitas Tinggi Mempercepat Akuntabilitas</h4>
+              <p class="text-slate-600">Kamera jemaah dan siaran langsung mengubah panggung lokal menjadi ruang publik nasional (Nasrullah, 2015). Koreksi dari masyarakat, ulama, dan negara berlangsung sangat cepat sehingga mendorong kehati-hatian bertutur kata.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200">
+              <h4 class="font-bold text-[#0B1E3D] text-xs mb-0.5">2. Tekanan Viralitas &amp; Sensasionalisme</h4>
+              <p class="text-slate-600">Logika algoritmik TikTok dan Reels memberi insentif pada konten emosional dan sensasional (Van Dijck, 2013). Hal ini berisiko menggeser dakwah bernuansa <em>hikmah</em> menjadi hiburan instan yang mengorbankan adab.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200">
+              <h4 class="font-bold text-[#0B1E3D] text-xs mb-0.5">3. Pergeseran Otoritas Keagamaan</h4>
+              <p class="text-slate-600">Popularitas pengikut (<em>followers</em>) kerap mengaburkan kedalaman sanad keilmuan (Campbell, 2010), sementara rekam jejak digital tersimpan permanen lintas tahun.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-[#0B1E3D] text-[#F9C5B4] text-center font-medium">
+              “Media sosial adalah kaca pembesar: ia melipatgandakan manfaat dakwah yang santun sekaligus memperbesar dampak dari satu kekeliruan lisan.”
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 20: PENGARUH TERHADAP PERILAKU KEAGAMAAN PENGGUNA
+      {
+        num: 20,
+        section: "Analisis Pengaruh",
+        title: "Pengaruh terhadap Tiga Dimensi Perilaku Keagamaan",
+        render: () => `
+          <div class="space-y-2.5 text-[11px] leading-snug">
+            <div class="p-2.5 rounded-lg bg-white border-l-4 border-[#0B1E3D] shadow-sm">
+              <h4 class="font-bold text-[#0B1E3D] text-xs mb-0.5">1. Dimensi Pengetahuan (Ilmu Agama)</h4>
+              <p class="text-slate-600">Akses belajar agama menjadi sangat inklusif bagi generasi muda melalui kajian daring dan infografis. Namun, konsumsi potongan video tanpa <em>tabayyun</em> berisiko melahirkan pemahaman agama yang dangkal dan terfragmentasi.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border-l-4 border-[#F4A28C] shadow-sm">
+              <h4 class="font-bold text-[#0B1E3D] text-xs mb-0.5">2. Dimensi Praktik (Ibadah &amp; Ritual Daring)</h4>
+              <p class="text-slate-600">Pengingat salat, tadarus daring, dan sedekah digital mempermudah amal. Meski demikian, muncul risiko pergeseran niat menjadi pertunjukan religius (<em>riya’ digital</em>) demi mengejar metrik suka dan komentar.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border-l-4 border-blue-700 shadow-sm">
+              <h4 class="font-bold text-[#0B1E3D] text-xs mb-0.5">3. Dimensi Konsekuensi (Akhlak &amp; Respons Sosial)</h4>
+              <p class="text-slate-600">Mengacu teori <strong>Bandura (1977)</strong> dan konsep <em>sunnah hasanah/sayyi’ah</em> (<strong>HR. Muslim 1017</strong>), ujaran kasar figur panutan berpotensi ditiru pengikutnya, sedangkan sikap meminta maaf memberi teladan kerendahan hati.</p>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 21: KESIMPULAN
+      {
+        num: 21,
+        section: "Penutup",
+        title: "Kesimpulan Penelitian",
+        render: () => `
+          <div class="space-y-2 text-[11px] leading-snug">
+            <div class="p-2.5 rounded-lg bg-white border-l-4 border-[#0B1E3D] shadow-sm">
+              <div class="font-bold text-[#0B1E3D] mb-0.5">1. Lanskap Dakwah Digital Indonesia</div>
+              <p class="text-slate-600">Dengan 229,43–230 juta pengguna internet dan dominasi WhatsApp (92,7%), Instagram (84%), Facebook (81%), YouTube (80,3%), serta TikTok (jangkauan iklan 180 juta &amp; frekuensi akses tertinggi 31,8%), media sosial menjadi arena utama syiar sekaligus kontestasi perhatian.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border-l-4 border-[#F4A28C] shadow-sm">
+              <div class="font-bold text-[#0B1E3D] mb-0.5">2. Evaluasi Etika Dakwah (Kasus 2022–2026)</div>
+              <p class="text-slate-600">Keempat kasus menunjukkan bahwa pelanggaran umumnya terjadi pada indikator <em>hikmah</em>, <em>kelembutan (rifq)</em>, dan <em>larangan sukhriyah</em> akibat candaan panggung yang nir-empati, serta lemahnya <em>tabayyun</em> publik pada klip potongan. Namun, respons korektif dan permintaan maaf membuktikan bekerjanya akuntabilitas publik.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border-l-4 border-blue-700 shadow-sm">
+              <div class="font-bold text-[#0B1E3D] mb-0.5">3. Dampak terhadap Perilaku Keagamaan</div>
+              <p class="text-slate-600">Media sosial memperluas literasi agama dan amal digital secara positif apabila disertai verifikasi sumber yang kredibel dan teladan akhlak yang santun.</p>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 22: SARAN & REKOMENDASI
+      {
+        num: 22,
+        section: "Penutup",
+        title: "Saran dan Rekomendasi Strategis",
+        render: () => `
+          <div class="space-y-2.5 text-[11px] leading-snug">
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+              <h4 class="font-bold text-[#0B1E3D] text-xs mb-0.5">1. Bagi Pendakwah &amp; Lembaga Dakwah</h4>
+              <p class="text-slate-600">Menempatkan <em>hikmah</em> dan <em>rifq</em> di atas dorongan viralitas; menghindari humor yang merendahkan martabat jemaah atau pekerja kecil; menyertakan konteks utuh pada setiap unggahan klip resmi; serta segera ber-<em>islah</em> apabila terjadi kekeliruan.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200 shadow-sm">
+              <h4 class="font-bold text-[#0B1E3D] text-xs mb-0.5">2. Bagi Masyarakat, Pengguna &amp; Perguruan Tinggi</h4>
+              <p class="text-slate-600">Membiasakan <em>tabayyun</em> sebelum membagikan potongan video keagamaan, menjaga adab kolom komentar sesuai Fatwa MUI No. 24/2017, dan mengintegrasikan literasi etika digital keagamaan dalam pembinaan karakter mahasiswa.</p>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-[#FDECE7]/75 border border-[#F4A28C]">
+              <h4 class="font-bold text-[#0B1E3D] text-xs mb-0.5">3. Bagi Peneliti Selanjutnya</h4>
+              <p class="text-slate-700">Melakukan survei kuantitatif lintas generasi atau analisis sentimen algoritmik untuk mengukur besar korelasi antara terpaan konten dakwah pendek dengan perubahan perilaku keagamaan.</p>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 23: INTERACTIVE LAB 1 - SIMULATOR CEK ADAB & DALIL KONTEN DAKWAH
+      {
+        num: 23,
+        section: "Lab Interaktif 1",
+        title: "Simulator Cek Adab & Dalil Konten Dakwah",
+        isInteractive: true,
+        render: () => `
+          <div class="space-y-2 text-[11px]">
+            <p class="text-slate-600 text-[10.5px]">Uji kelayakan etika sebuah unggahan, candaan panggung, atau komentar dakwah berdasarkan <strong>6 Indikator Dalil &amp; Fatwa MUI 24/2017</strong>:</p>
+
+            <!-- Preset Scenarios -->
+            <div class="flex flex-wrap gap-1">
+              <button type="button" onclick="loadCheckerPreset(0)" class="px-2 py-1 rounded bg-[#FDECE7] hover:bg-[#F4A28C]/40 text-[#0B1E3D] font-semibold text-[9.5px] border border-[#F4A28C]/60 transition">
+                Contoh 1: Candaan Merendahkan
+              </button>
+              <button type="button" onclick="loadCheckerPreset(1)" class="px-2 py-1 rounded bg-[#FDECE7] hover:bg-[#F4A28C]/40 text-[#0B1E3D] font-semibold text-[9.5px] border border-[#F4A28C]/60 transition">
+                Contoh 2: Klip Potongan Tanpa Konteks
+              </button>
+              <button type="button" onclick="loadCheckerPreset(2)" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-[9.5px] border border-emerald-300 transition">
+                Contoh 3: Dakwah Santun &amp; Sumber Jelas
+              </button>
+            </div>
+
+            <textarea id="checkerInput" rows="2" placeholder="Ketik contoh kalimat ceramah, judul konten, atau komentar..." class="w-full p-2 rounded-lg border border-slate-300 focus:border-[#0B1E3D] focus:outline-none text-[11px] bg-white text-slate-800">Masih banyak dagangannya? Ya jual sana, dasar bodoh! Hahaha...</textarea>
+
+            <button type="button" onclick="runAdabChecker()" class="w-full py-1.5 rounded-lg bg-[#0B1E3D] hover:bg-[#132A4A] text-[#F9C5B4] font-bold text-xs shadow transition">
+              ✦ Analisis Etika &amp; Dalil Sekarang
+            </button>
+
+            <div id="checkerOutput" class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-[#0B1E3D]">Hasil Evaluasi:</span>
+                <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">Tidak Sejalan (Perlu Koreksi)</span>
+              </div>
+              <p class="text-[10.5px] text-slate-700 leading-snug">
+                Terdeteksi unsur <strong>olok-olok (<em>sukhriyah</em>)</strong> dan nada kasar yang bertentangan dengan <strong>QS. Al-Hujurat: 11</strong> (larangan merendahkan sesama) serta <strong>QS. Ali Imran: 159</strong> (kelembutan/<em>rifq</em>).
+              </p>
+              <div class="text-[9.5px] text-[#0B1E3D] bg-[#FDECE7]/60 px-2 py-1 rounded">
+                <strong>Rekomendasi Islah:</strong> Hapus/koreksi unggahan, sampaikan permohonan maaf secara tulus, dan ganti dengan nasihat penuh hikmah (QS. An-Nahl: 125).
+              </div>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 24: INTERACTIVE LAB 2 - KUIS LITERASI DAKWAH DIGITAL
+      {
+        num: 24,
+        section: "Lab Interaktif 2",
+        title: "Kuis Studi Kasus & Literasi Dakwah Digital",
+        isInteractive: true,
+        render: () => `
+          <div id="quizContainer" class="space-y-2 text-[11px]">
+            <div class="flex items-center justify-between bg-[#0B1E3D] text-white px-2.5 py-1.5 rounded-lg">
+              <span id="quizProgress" class="text-[10px] font-bold text-[#F9C5B4]">Pertanyaan 1 dari 5</span>
+              <span id="quizScoreBadge" class="text-[10px] bg-[#F4A28C] text-[#0B1E3D] px-2 py-0.5 rounded font-extrabold">Skor: 0</span>
+            </div>
+
+            <div id="quizQuestionBox" class="p-2.5 rounded-xl bg-white border border-slate-200 shadow-sm space-y-2">
+              <p id="quizQuestionText" class="font-bold text-[#0B1E3D] text-xs leading-snug">
+                Memuat pertanyaan...
+              </p>
+              <div id="quizOptionsList" class="space-y-1.5">
+                <!-- Options injected by JS -->
+              </div>
+            </div>
+
+            <div id="quizFeedbackBox" class="hidden p-2 rounded-lg text-[10.5px] leading-snug"></div>
+
+            <div class="flex justify-end">
+              <button id="btnNextQuiz" type="button" onclick="nextQuizQuestion()" class="hidden px-3 py-1 rounded-lg bg-[#0B1E3D] text-[#F9C5B4] font-bold text-[11px] hover:bg-[#132A4A] transition">
+                Soal Berikutnya →
+              </button>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 25: INTERACTIVE LAB 3 - KALKULATOR REFLEKSI PERILAKU KEAGAMAAN DIGITAL
+      {
+        num: 25,
+        section: "Lab Interaktif 3",
+        title: "Kalkulator Refleksi Perilaku Keagamaan Digital",
+        isInteractive: true,
+        render: () => `
+          <div class="space-y-2 text-[10.5px]">
+            <p class="text-slate-600">Pilih kebiasaan yang paling menggambarkan diri Anda saat berinteraksi dengan konten dakwah di media sosial:</p>
+
+            <div class="space-y-1.5 bg-white p-2.5 rounded-xl border border-slate-200">
+              <div>
+                <label class="font-bold text-[#0B1E3D] block mb-0.5">1. Saat melihat potongan video ceramah kontroversial:</label>
+                <select id="refQ1" class="w-full p-1.5 rounded border border-slate-300 bg-slate-50 text-[10.5px]">
+                  <option value="3">Mencari video utuh &amp; klarifikasi resmi dulu (Tabayyun)</option>
+                  <option value="2">Membaca komentar saja tanpa ikut menyebarkan</option>
+                  <option value="1">Langsung membagikan atau menghujat di kolom komentar</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="font-bold text-[#0B1E3D] block mb-0.5">2. Sumber rujukan utama saat belajar agama di medsos:</label>
+                <select id="refQ2" class="w-full p-1.5 rounded border border-slate-300 bg-slate-50 text-[10.5px]">
+                  <option value="3">Kajian penuh ulama/lembaga kredibel dengan rujukan dalil jelas</option>
+                  <option value="2">Kutipan pendek / Reels acak yang lewat di beranda (FYP)</option>
+                  <option value="1">Konten sensasional/debat panas yang paling viral</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="font-bold text-[#0B1E3D] block mb-0.5">3. Sikap ketika menemukan kekeliruan tutur kata penceramah:</label>
+                <select id="refQ3" class="w-full p-1.5 rounded border border-slate-300 bg-slate-50 text-[10.5px]">
+                  <option value="3">Mengingatkan dengan santun &amp; menghargai jika sudah meminta maaf</option>
+                  <option value="2">Menjadikannya bahan candaan bersama teman</option>
+                  <option value="1">Melontarkan umpatan dan merendahkan personalnya</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="button" onclick="calculateReflection()" class="w-full py-1.5 rounded-lg bg-gradient-to-r from-[#0B1E3D] to-[#132A4A] text-[#F9C5B4] font-bold text-xs shadow transition">
+              Hitung Profil Perilaku Keagamaan Digital Saya
+            </button>
+
+            <div id="reflectionResult" class="p-2.5 rounded-xl bg-[#FDECE7]/80 border border-[#F4A28C] text-slate-800">
+              <div class="font-bold text-[#0B1E3D] text-xs">Profil: Pengguna Kritis &amp; Beradab (Skor 9/9)</div>
+              <p class="text-[10px] text-slate-700 mt-0.5 leading-snug">
+                Anda menerapkan prinsip <em>tabayyun</em> (QS. Al-Hujurat: 6) dan menjaga adab digital sesuai Fatwa MUI No. 24/2017. Terus jadikan ruang digital sebagai ladang amal jariyah!
+              </p>
+            </div>
+          </div>
+        `
+      },
+
+      // PAGE 26: BACK COVER (BIRU TUA + PEACH)
+      {
+        num: 26,
+        section: "Sampul Belakang",
+        title: "Terima Kasih",
+        isBackCover: true,
+        render: () => `
+          <div class="h-full w-full hardcover-back p-6 sm:p-8 flex flex-col justify-between items-center text-center relative overflow-hidden">
+            <div class="absolute inset-3 border border-[#F4A28C]/45 rounded-md pointer-events-none"></div>
+            <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(244,162,140,0.16)_0%,transparent_70%)] pointer-events-none"></div>
+
+            <div class="relative z-10 pt-4">
+              <span class="text-[10px] font-bold tracking-[0.25em] text-[#F9C5B4] uppercase">Universitas Andalas · 2026</span>
+            </div>
+
+            <div class="relative z-10 my-auto space-y-4 max-w-xs">
+              <div class="w-14 h-14 mx-auto rounded-full bg-[#F4A28C]/20 border border-[#F4A28C]/60 flex items-center justify-center text-[#F4A28C] text-2xl shadow">
+                ✦
+              </div>
+              <h2 class="font-serif-academic text-2xl sm:text-3xl font-bold text-white tracking-wide">
+                Terima Kasih
+              </h2>
+              <div class="w-16 h-0.5 bg-[#F4A28C] mx-auto"></div>
+              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                Pertanyaan, diskusi, dan masukan akademik sangat diharapkan.
+              </p>
+            </div>
+
+            <div class="relative z-10 pb-3 space-y-1">
+              <p class="text-sm font-bold text-[#F9C5B4]">Muhammad Rauf</p>
+              <p class="text-xs font-mono text-slate-300">NIM 2610932020</p>
+              <p class="text-[10px] text-slate-400 pt-1">Program Studi Teknik Industri · Fakultas Teknik</p>
+            </div>
+          </div>
+        `
+      }
+    ];
+
+    const TOTAL_PAGES = PAGES.length;
+
+    // Precompute plain searchable text for each page
+    PAGES.forEach((p) => {
+      const tempDiv = document.createElement('div');
+      tempDiv.innerHTML = p.title + ' ' + p.section + ' ' + p.render();
+      p.plainText = tempDiv.textContent.replace(/\s+/g, ' ').trim();
+    });
+
+    // =========================================================================
+    // 3. INTERACTIVE LABS LOGIC (PAGES 23, 24, 25)
+    // =========================================================================
+    const CHECKER_PRESETS = [
+      "Masih banyak dagangannya? Ya jual sana, dasar bodoh! Hahaha...",
+      "VIRAL!! Ustaz ini ternyata begini kelakuannya di panggung (potongan video 12 detik tanpa penjelasan awal & akhir)",
+      "Mari kita renungkan bersama makna QS. An-Nahl: 125 tentang berdakwah dengan hikmah dan tutur kata lembut agar menyejukkan hati."
+    ];
+
+    window.loadCheckerPreset = function(idx) {
+      const input = document.getElementById('checkerInput');
+      if (input) {
+        input.value = CHECKER_PRESETS[idx];
+        window.runAdabChecker();
+      }
+    };
+
+    window.runAdabChecker = function() {
+      const input = document.getElementById('checkerInput');
+      const output = document.getElementById('checkerOutput');
+      if (!input || !output) return;
+
+      const text = input.value.toLowerCase();
+      const harshWords = ['bodoh', 'goblok', 'tolol', 'hahaha', 'hina', 'anjing', 'babi', 'bangsat', 'cacat', 'jelek'];
+      const clickbaitWords = ['viral!!', 'potongan', 'ternyata begini', 'parah banget', 'bongkar', 'tanpa penjelasan'];
+      const goodWords = ['hikmah', 'lembut', 'qs.', 'hadis', 'mari kita', 'renungkan', 'santun', 'tabayyun', 'maaf'];
+
+      const hasHarsh = harshWords.some((w) => text.includes(w));
+      const hasClickbait = clickbaitWords.some((w) => text.includes(w));
+      const hasGood = goodWords.some((w) => text.includes(w));
+
+      if (hasHarsh) {
+        output.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-[#0B1E3D]">Hasil Evaluasi:</span>
+            <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">Tidak Sejalan (Melanggar Adab Lisan)</span>
+          </div>
+          <p class="text-[10.5px] text-slate-700 leading-snug">
+            Terdeteksi unsur <strong>olok-olok (<em>sukhriyah</em>)</strong> dan nada merendahkan yang bertentangan dengan <strong>QS. Al-Hujurat: 11</strong>, <strong>QS. Ali Imran: 159</strong> (<em>rifq</em>), serta <strong>Fatwa MUI No. 24/2017</strong>.
+          </p>
+          <div class="text-[9.5px] text-[#0B1E3D] bg-[#FDECE7]/65 px-2 py-1 rounded">
+            <strong>Rekomendasi Islah:</strong> Hapus/tarik ucapan, minta maaf langsung kepada pihak yang dirugikan, dan ganti dengan nasihat penuh hikmah.
+          </div>
+        `;
+      } else if (hasClickbait) {
+        output.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-[#0B1E3D]">Hasil Evaluasi:</span>
+            <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">Sebagian Sejalan (Rawan Tanpa Tabayyun)</span>
+          </div>
+          <p class="text-[10.5px] text-slate-700 leading-snug">
+            Format judul sensasional &amp; klip terpotong berisiko memicu kesalahpahaman massal. Bertentangan dengan prinsip <strong><em>tabayyun</em> (QS. Al-Hujurat: 6)</strong> dan <strong>QS. Al-Isra: 36</strong>.
+          </p>
+          <div class="text-[9.5px] text-[#0B1E3D] bg-[#FDECE7]/65 px-2 py-1 rounded">
+            <strong>Rekomendasi:</strong> Cantumkan tautan video lengkap, jelaskan konteks utuh ceramah, dan hindari judul provokatif.
+          </div>
+        `;
+      } else {
+        output.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-[#0B1E3D]">Hasil Evaluasi:</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">Sejalan dengan Etika Dakwah</span>
+          </div>
+          <p class="text-[10.5px] text-slate-700 leading-snug">
+            Pesan mengedepankan ajakan kebaikan, tutur kata santun, dan rujukan yang jelas sesuai <strong>QS. An-Nahl: 125</strong> serta <strong>HR. Muslim 1017</strong> (<em>sunnah hasanah</em>).
+          </p>
+          <div class="text-[9.5px] text-emerald-900 bg-emerald-50 px-2 py-1 rounded">
+            <strong>Catatan:</strong> Tetap pastikan keselarasan antara pesan yang diunggah dengan keteladanan sikap sehari-hari (QS. Ash-Shaff: 2–3).
+          </div>
+        `;
+      }
+    };
+
+    // Quiz Data & Controller
+    const QUIZ_DATA = [
+      {
+        q: "1. Menurut data APJII & DataReportal (2025–2026), aplikasi apa yang paling banyak dipakai masyarakat Indonesia sekaligus memiliki frekuensi buka tertinggi (±31 kali/hari)?",
+        options: ["WhatsApp (90,8%–92,7%)", "TikTok (78,4%)", "YouTube (80,3%)"],
+        answer: 0,
+        explain: "Tepat! WhatsApp digunakan oleh 90,8%–92,7% pengguna internet Indonesia, sedangkan TikTok memiliki jangkauan iklan 180 juta dan frekuensi akses hiburan/video tertinggi (31,8%)."
+      },
+      {
+        q: "2. Ayat Al-Qur'an mana yang secara khusus melarang tindakan mengolok-olok atau merendahkan orang lain (sukhriyah) seperti dalam analisis kasus panggung dakwah?",
+        options: ["QS. Al-Baqarah: 183", "QS. Al-Hujurat: 11", "QS. Al-Kautsar: 1–3"],
+        answer: 1,
+        explain: "Benar! QS. Al-Hujurat: 11 melarang suatu kaum mengolok-olok kaum lain serta memerintahkan taubat bagi yang terlanjur melakukannya."
+      },
+      {
+        q: "3. Dalam kronologi kasus utama akhir 2024 di Magelang, kapan Gus Miftah secara resmi mengumumkan pengunduran dirinya setelah 46 hari menjabat?",
+        options: ["22 Oktober 2024", "20 November 2024", "6 Desember 2024"],
+        answer: 2,
+        explain: "Tepat! Beliau dilantik 22 Okt 2024, peristiwa terjadi 20 Nov 2024, meminta maaf langsung 4 Des 2024, dan resmi mundur 6 Des 2024 di Sleman."
+      },
+      {
+        q: "4. Pelajaran utama dari kasus potongan video Gus Elham Yahya (Nov 2025) yang meraih >345 juta jangkauan audiens adalah...",
+        options: [
+          "Pentingnya tabayyun atas konteks video utuh serta batas kepantasan visual di depan kamera",
+          "Semua ceramah harus dilarang direkam",
+          "Media sosial tidak memengaruhi opini publik"
+        ],
+        answer: 0,
+        explain: "Benar! Klip pendek yang terpotong mudah memicu penghakiman tanpa konteks (QS. Al-Hujurat: 6), sehingga dai dan audiens sama-sama perlu kehati-hatian."
+      },
+      {
+        q: "5. Fatwa MUI yang mengatur hukum dan pedoman bermuamalah melalui media sosial (larangan ghibah, hoaks, perundungan, dan wajib tabayyun) adalah...",
+        options: ["Fatwa MUI No. 24 Tahun 2017", "Fatwa MUI No. 1 Tahun 2005", "Fatwa MUI No. 14 Tahun 2020"],
+        answer: 0,
+        explain: "Sempurna! Fatwa MUI No. 24 Tahun 2017 menjadi pedoman yuridis-etik utama bagi umat Islam dalam berinteraksi di media sosial."
+      }
+    ];
+
+    let quizState = { idx: 0, score: 0, answered: false };
+
+    function renderQuizUI() {
+      const qText = document.getElementById('quizQuestionText');
+      const optList = document.getElementById('quizOptionsList');
+      const progress = document.getElementById('quizProgress');
+      const scoreBadge = document.getElementById('quizScoreBadge');
+      const feedback = document.getElementById('quizFeedbackBox');
+      const btnNext = document.getElementById('btnNextQuiz');
+
+      if (!qText || !optList) return;
+
+      const item = QUIZ_DATA[quizState.idx];
+      progress.textContent = `Pertanyaan ${quizState.idx + 1} dari ${QUIZ_DATA.length}`;
+      scoreBadge.textContent = `Skor: ${quizState.score}`;
+      qText.textContent = item.q;
+      feedback.classList.add('hidden');
+      btnNext.classList.add('hidden');
+      quizState.answered = false;
+
+      optList.innerHTML = '';
+      item.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left p-2 rounded-lg border border-slate-200 hover:border-[#0B1E3D] hover:bg-[#FDECE7]/50 text-[11px] font-medium text-slate-700 transition';
+        btn.textContent = opt;
+        btn.onclick = () => selectQuizOption(i);
+        optList.appendChild(btn);
+      });
+    }
+
+    window.selectQuizOption = function(selectedIdx) {
+      if (quizState.answered) return;
+      quizState.answered = true;
+
+      const item = QUIZ_DATA[quizState.idx];
+      const optButtons = document.querySelectorAll('#quizOptionsList button');
+      const feedback = document.getElementById('quizFeedbackBox');
+      const btnNext = document.getElementById('btnNextQuiz');
+      const scoreBadge = document.getElementById('quizScoreBadge');
+
+      const isCorrect = selectedIdx === item.answer;
+      if (isCorrect) quizState.score += 20;
+      scoreBadge.textContent = `Skor: ${quizState.score}`;
+
+      optButtons.forEach((btn, i) => {
+        btn.disabled = true;
+        if (i === item.answer) {
+          btn.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900', 'font-bold');
+        } else if (i === selectedIdx && !isCorrect) {
+          btn.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+        }
+      });
+
+      feedback.classList.remove('hidden');
+      feedback.className = `p-2 rounded-lg text-[10.5px] leading-snug ${
+        isCorrect ? 'bg-emerald-50 border border-emerald-300 text-emerald-900' : 'bg-rose-50 border border-rose-300 text-rose-900'
+      }`;
+      feedback.textContent = item.explain;
+
+      btnNext.classList.remove('hidden');
+      btnNext.textContent = quizState.idx < QUIZ_DATA.length - 1 ? 'Soal Berikutnya →' : 'Ulangi Kuis ↻';
+    };
+
+    window.nextQuizQuestion = function() {
+      if (quizState.idx < QUIZ_DATA.length - 1) {
+        quizState.idx++;
+      } else {
+        quizState.idx = 0;
+        quizState.score = 0;
+      }
+      renderQuizUI();
+    };
+
+    // Reflection Calculator
+    window.calculateReflection = function() {
+      const q1 = parseInt(document.getElementById('refQ1')?.value || '3', 10);
+      const q2 = parseInt(document.getElementById('refQ2')?.value || '3', 10);
+      const q3 = parseInt(document.getElementById('refQ3')?.value || '3', 10);
+      const total = q1 + q2 + q3;
+      const box = document.getElementById('reflectionResult');
+      if (!box) return;
+
+      if (total >= 8) {
+        box.className = 'p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950';
+        box.innerHTML = `
+          <div class="font-bold text-xs">Profil: Pengguna Kritis &amp; Beradab (Skor ${total}/9)</div>
+          <p class="text-[10px] mt-0.5 leading-snug">Anda konsisten menerapkan <em>tabayyun</em> (QS. Al-Hujurat: 6) dan menjaga lisan/tulisan sesuai Fatwa MUI No. 24/2017.</p>
+        `;
+      } else if (total >= 5) {
+        box.className = 'p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950';
+        box.innerHTML = `
+          <div class="font-bold text-xs">Profil: Pengguna Konsumtif-Moderat (Skor ${total}/9)</div>
+          <p class="text-[10px] mt-0.5 leading-snug">Anda cukup berhati-hati, namun masih sesekali terpapar potongan konten acak. Biasakan menelusuri ceramah penuh sebelum menyimpulkan.</p>
+        `;
+      } else {
+        box.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-950';
+        box.innerHTML = `
+          <div class="font-bold text-xs">Profil: Pengguna Reaktif-Emosional (Skor ${total}/9)</div>
+          <p class="text-[10px] mt-0.5 leading-snug">Waspadai jebakan algoritma viralitas! Terapkan prinsip <em>“berkata baik atau diam”</em> (HR. Bukhari–Muslim) sebelum mengomentari isu keagamaan.</p>
+        `;
+      }
+    };
+
+    // =========================================================================
+    // 4. STATE MANAGEMENT & RESPONSIVE SPREAD LOGIC
+    // =========================================================================
+    const state = {
+      currentPage: 1,
+      isSpread: true,
+      zoom: 1.0,
+      isAnimating: false,
+      searchQuery: '',
+      tocOpen: false,
+      thumbsOpen: false
+    };
+
+    const DOM = {
+      bookViewport: document.getElementById('bookViewport'),
+      bookWrapper: document.getElementById('bookWrapper'),
+      tocSidebar: document.getElementById('tocSidebar'),
+      tocList: document.getElementById('tocList'),
+      sidebarTitle: document.getElementById('sidebarTitle'),
+      searchResultsHeader: document.getElementById('searchResultsHeader'),
+      searchMatchCount: document.getElementById('searchMatchCount'),
+      thumbnailDrawer: document.getElementById('thumbnailDrawer'),
+      thumbnailStrip: document.getElementById('thumbnailStrip'),
+      pageInput: document.getElementById('pageInput'),
+      totalPagesLabel: document.getElementById('totalPagesLabel'),
+      zoomLabel: document.getElementById('zoomLabel'),
+      viewModeLabel: document.getElementById('viewModeLabel'),
+      toastBox: document.getElementById('toastBox'),
+      searchInputDesktop: document.getElementById('searchInputDesktop'),
+      searchInputMobile: document.getElementById('searchInputMobile'),
+      btnClearSearchDesktop: document.getElementById('btnClearSearchDesktop'),
+      mobileSearchDrawer: document.getElementById('mobileSearchDrawer')
+    };
+
+    function showToast(msg) {
+      DOM.toastBox.textContent = msg;
+      DOM.toastBox.classList.remove('opacity-0');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        DOM.toastBox.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function getSpreadPages(pageNum) {
+      if (!state.isSpread) {
+        return { left: null, right: pageNum, isSoloCover: pageNum === 1 || pageNum === TOTAL_PAGES };
+      }
+      if (pageNum === 1) {
+        return { left: null, right: 1, isSoloCover: true };
+      }
+      const left = pageNum % 2 === 0 ? pageNum : pageNum - 1;
+      const right = left + 1 <= TOTAL_PAGES ? left + 1 : null;
+      return { left, right, isSoloCover: false };
+    }
+
+    // =========================================================================
+    // 5. HIGHLIGHTING SEARCH TERMS IN HTML
+    // =========================================================================
+    function highlightHTML(html, query) {
+      if (!query || query.trim().length < 2) return html;
+      const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`(${escaped})`, 'gi');
+
+      const container = document.createElement('div');
+      container.innerHTML = html;
+
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null, false);
+      const textNodes = [];
+      let node;
+      while ((node = walker.nextNode())) {
+        if (node.nodeValue.trim().length > 0) {
+          textNodes.push(node);
+        }
+      }
+
+      textNodes.forEach((textNode) => {
+        if (regex.test(textNode.nodeValue)) {
+          const span = document.createElement('span');
+          span.innerHTML = textNode.nodeValue.replace(regex, '<mark class="search-hl">$1</mark>');
+          textNode.parentNode.replaceChild(span, textNode);
+        }
+      });
+
+      return container.innerHTML;
+    }
+
+    // =========================================================================
+    // 6. PAGE BUILDER & RENDERER
+    // =========================================================================
+    function buildPageElement(pageNum, sideClass = 'book-page-single') {
+      if (!pageNum || pageNum < 1 || pageNum > TOTAL_PAGES) return null;
+      const pageData = PAGES[pageNum - 1];
+      const pageEl = document.createElement('div');
+      pageEl.className = `book-page ${sideClass} h-full w-full select-text`;
+
+      if (pageData.isCover || pageData.isBackCover) {
+        pageEl.innerHTML = highlightHTML(pageData.render(), state.searchQuery);
+        return pageEl;
+      }
+
+      const highlightedTitle = highlightHTML(pageData.title, state.searchQuery);
+      // Do not break interactive form inputs with <mark> replacement
+      const bodyHTML = pageData.isInteractive ? pageData.render() : highlightHTML(pageData.render(), state.searchQuery);
+
+      pageEl.innerHTML = `
+        <!-- Top Academic Running Header -->
+        <div class="px-4 sm:px-6 pt-3 pb-2 border-b border-slate-200/90 flex items-center justify-between gap-2 shrink-0 bg-white/80">
+          <div class="min-w-0">
+            <span class="text-[9.5px] font-bold uppercase tracking-wider text-[#d9775e] block">${pageData.section}</span>
+            <h2 class="font-serif-academic text-sm sm:text-base font-bold text-[#0B1E3D] leading-tight truncate" title="${pageData.title}">
+              ${highlightedTitle}
+            </h2>
+          </div>
+          <span class="w-6 h-6 rounded-full bg-[#0B1E3D] text-[#F9C5B4] text-[11px] font-bold flex items-center justify-center shrink-0 shadow-sm border border-[#F4A28C]/40">
+            ${pageData.num}
+          </span>
+        </div>
+
+        <!-- Scrollable Content Body -->
+        <div class="flex-1 px-4 sm:px-6 py-2.5 overflow-y-auto custom-scroll">
+          ${bodyHTML}
+        </div>
+
+        <!-- Bottom Academic Running Footer -->
+        <div class="px-4 sm:px-6 py-1.5 border-t border-slate-200/80 flex items-center justify-between text-[10px] text-slate-400 shrink-0 bg-[#FFFBF8]">
+          <span class="truncate">Studi Kasus · Muhammad Rauf · NIM 2610932020</span>
+          <span class="font-semibold text-[#0B1E3D] shrink-0">Hal. ${pageData.num} / ${TOTAL_PAGES}</span>
+        </div>
+      `;
+
+      return pageEl;
+    }
+
+    function updateBookDimensions() {
+      const stage = document.getElementById('stageArea');
+      const availW = stage.clientWidth - (window.innerWidth < 640 ? 24 : 96);
+      const availH = stage.clientHeight - (window.innerWidth < 640 ? 20 : 38);
+
+      const { isSoloCover } = getSpreadPages(state.currentPage);
+      const isTwoPage = state.isSpread && !isSoloCover;
+
+      const singleRatio = 0.74;
+      const targetRatio = isTwoPage ? singleRatio * 2 : singleRatio;
+
+      let bookH = availH;
+      let bookW = bookH * targetRatio;
+
+      if (bookW > availW) {
+        bookW = availW;
+        bookH = bookW / targetRatio;
+      }
+
+      bookH = Math.max(360, Math.min(bookH, 680));
+      bookW = bookH * targetRatio;
+
+      DOM.bookWrapper.style.width = `${Math.round(bookW)}px`;
+      DOM.bookWrapper.style.height = `${Math.round(bookH)}px`;
+      DOM.bookWrapper.style.transform = `scale(${state.zoom})`;
+    }
+
+    function initInteractiveWidgetsIfVisible() {
+      if (document.getElementById('quizQuestionText')) {
+        renderQuizUI();
+      }
+    }
+
+    function renderBook() {
+      const { left, right, isSoloCover } = getSpreadPages(state.currentPage);
+      DOM.bookWrapper.innerHTML = '';
+
+      if (state.isSpread && !isSoloCover) {
+        const leftWrap = document.createElement('div');
+        leftWrap.className = 'w-1/2 h-full relative';
+        if (left) {
+          leftWrap.appendChild(buildPageElement(left, 'book-page-left'));
+          const prevZone = document.createElement('div');
+          prevZone.className = 'page-corner-zone page-corner-left left-0';
+          prevZone.title = 'Klik untuk halaman sebelumnya';
+          prevZone.addEventListener('click', () => flipPrev());
+          leftWrap.appendChild(prevZone);
+        }
+
+        const rightWrap = document.createElement('div');
+        rightWrap.className = 'w-1/2 h-full relative';
+        if (right) {
+          rightWrap.appendChild(buildPageElement(right, 'book-page-right'));
+          const nextZone = document.createElement('div');
+          nextZone.className = 'page-corner-zone right-0';
+          nextZone.title = 'Klik untuk halaman berikutnya';
+          nextZone.addEventListener('click', () => flipNext());
+          rightWrap.appendChild(nextZone);
+        } else {
+          const endBoard = document.createElement('div');
+          endBoard.className = 'w-full h-full bg-[#08152C] rounded-r-lg';
+          rightWrap.appendChild(endBoard);
+        }
+
+        const spine = document.createElement('div');
+        spine.className = 'spine-shadow';
+
+        DOM.bookWrapper.appendChild(leftWrap);
+        DOM.bookWrapper.appendChild(rightWrap);
+        DOM.bookWrapper.appendChild(spine);
+      } else {
+        const pageNumToShow = state.isSpread ? right : state.currentPage;
+        const singleWrap = document.createElement('div');
+        singleWrap.className = 'w-full h-full relative';
+        singleWrap.appendChild(buildPageElement(pageNumToShow, 'book-page-single'));
+
+        if (pageNumToShow > 1) {
+          const prevZone = document.createElement('div');
+          prevZone.className = 'page-corner-zone page-corner-left left-0';
+          prevZone.title = 'Halaman sebelumnya';
+          prevZone.addEventListener('click', () => flipPrev());
+          singleWrap.appendChild(prevZone);
+        }
+
+        if (pageNumToShow < TOTAL_PAGES) {
+          const nextZone = document.createElement('div');
+          nextZone.className = 'page-corner-zone right-0';
+          nextZone.title = 'Halaman berikutnya';
+          nextZone.addEventListener('click', () => flipNext());
+          singleWrap.appendChild(nextZone);
+        }
+
+        DOM.bookWrapper.appendChild(singleWrap);
+      }
+
+      updateBookDimensions();
+      updateControlsUI();
+      initInteractiveWidgetsIfVisible();
+    }
+
+    // =========================================================================
+    // 7. SMOOTH 3D PAGE FLIP ANIMATION ENGINE
+    // =========================================================================
+    function goToPage(targetPage, animate = true) {
+      targetPage = Math.max(1, Math.min(TOTAL_PAGES, targetPage));
+      if (state.isAnimating) return;
+
+      const currentSpread = getSpreadPages(state.currentPage);
+      const targetSpread = getSpreadPages(targetPage);
+
+      if (state.isSpread) {
+        if (currentSpread.left === targetSpread.left && currentSpread.right === targetSpread.right) {
+          state.currentPage = targetPage;
+          updateControlsUI();
+          return;
+        }
+      } else if (state.currentPage === targetPage) {
+        return;
+      }
+
+      const isForward = targetPage > state.currentPage;
+      paperAudio.playFlip();
+
+      if (!animate) {
+        state.currentPage = targetPage;
+        renderBook();
+        return;
+      }
+
+      state.isAnimating = true;
+
+      // Single Page Smooth 3D Flip Animation
+      if (!state.isSpread || currentSpread.isSoloCover || targetSpread.isSoloCover) {
+        const oldPage = state.currentPage;
+        state.currentPage = targetPage;
+        renderBook();
+
+        const leaf = document.createElement('div');
+        leaf.className = `flip-leaf-single ${isForward ? 'flip-next-start' : 'flip-prev-start'}`;
+        const face = document.createElement('div');
+        face.className = 'flip-face rounded-lg';
+        face.appendChild(buildPageElement(isForward ? oldPage : targetPage, 'book-page-single'));
+        leaf.appendChild(face);
+        DOM.bookWrapper.appendChild(leaf);
+
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            leaf.classList.remove(isForward ? 'flip-next-start' : 'flip-prev-start');
+            leaf.classList.add(isForward ? 'flip-next-end' : 'flip-prev-end');
+          });
+        });
+
+        setTimeout(() => {
+          if (leaf.parentNode) leaf.parentNode.removeChild(leaf);
+          state.isAnimating = false;
+        }, 730);
+        return;
+      }
+
+      // Two-Page Spread Smooth 3D Leaf Turn
+      const leaf = document.createElement('div');
+      leaf.className = `flip-leaf ${isForward ? 'flip-next-start' : 'flip-prev-start'}`;
+
+      const frontFace = document.createElement('div');
+      frontFace.className = 'flip-face rounded-r-lg';
+
+      const backFace = document.createElement('div');
+      backFace.className = 'flip-face flip-face-back rounded-l-lg';
+
+      if (isForward) {
+        const turningOutRight = currentSpread.right;
+        const turningInLeft = targetSpread.left;
+        if (turningOutRight) frontFace.appendChild(buildPageElement(turningOutRight, 'book-page-right'));
+        if (turningInLeft) backFace.appendChild(buildPageElement(turningInLeft, 'book-page-left'));
+
+        const rightSlot = DOM.bookWrapper.children[1];
+        if (rightSlot && targetSpread.right) {
+          rightSlot.innerHTML = '';
+          rightSlot.appendChild(buildPageElement(targetSpread.right, 'book-page-right'));
+        }
+      } else {
+        const turningOutLeft = currentSpread.left;
+        const turningInRight = targetSpread.right;
+        if (turningOutLeft) frontFace.appendChild(buildPageElement(turningOutLeft, 'book-page-left'));
+        if (turningInRight) backFace.appendChild(buildPageElement(turningInRight, 'book-page-right'));
+
+        const leftSlot = DOM.bookWrapper.children[0];
+        if (leftSlot && targetSpread.left) {
+          leftSlot.innerHTML = '';
+          leftSlot.appendChild(buildPageElement(targetSpread.left, 'book-page-left'));
+        }
+      }
+
+      leaf.appendChild(frontFace);
+      leaf.appendChild(backFace);
+      DOM.bookWrapper.appendChild(leaf);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          leaf.classList.remove(isForward ? 'flip-next-start' : 'flip-prev-start');
+          leaf.classList.add(isForward ? 'flip-next-end' : 'flip-prev-end');
+        });
+      });
+
+      setTimeout(() => {
+        state.currentPage = targetPage;
+        renderBook();
+        state.isAnimating = false;
+      }, 830);
+    }
+
+    function flipNext() {
+      if (state.currentPage >= TOTAL_PAGES) return;
+      if (!state.isSpread) {
+        goToPage(state.currentPage + 1);
+      } else {
+        if (state.currentPage === 1) {
+          goToPage(2);
+        } else {
+          const { left } = getSpreadPages(state.currentPage);
+          const nextTarget = Math.min(TOTAL_PAGES, left + 2);
+          goToPage(nextTarget);
+        }
+      }
+    }
+
+    function flipPrev() {
+      if (state.currentPage <= 1) return;
+      if (!state.isSpread) {
+        goToPage(state.currentPage - 1);
+      } else {
+        const { left } = getSpreadPages(state.currentPage);
+        if (left <= 2) {
+          goToPage(1);
+        } else {
+          goToPage(left - 2);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. UI CONTROLS, TOC, THUMBNAILS & SEARCH
+    // =========================================================================
+    function updateControlsUI() {
+      const { left, right, isSoloCover } = getSpreadPages(state.currentPage);
+      if (state.isSpread && !isSoloCover && left && right) {
+        DOM.pageInput.value = `${left}-${right}`;
+      } else {
+        DOM.pageInput.value = `${state.currentPage}`;
+      }
+      DOM.totalPagesLabel.textContent = `/ ${TOTAL_PAGES}`;
+
+      const atStart = state.currentPage <= 1;
+      const atEnd = state.isSpread
+        ? (right === TOTAL_PAGES || state.currentPage === TOTAL_PAGES)
+        : state.currentPage >= TOTAL_PAGES;
+
+      ['btnFirst', 'btnPrev', 'btnPrevBig'].forEach((id) => {
+        document.getElementById(id).disabled = atStart;
+      });
+      ['btnLast', 'btnNext', 'btnNextBig'].forEach((id) => {
+        document.getElementById(id).disabled = atEnd;
+      });
+
+      document.querySelectorAll('.toc-item').forEach((el) => {
+        const pNum = parseInt(el.dataset.page, 10);
+        const isActive = state.isSpread && !isSoloCover
+          ? (pNum === left || pNum === right)
+          : pNum === state.currentPage;
+        el.classList.toggle('bg-[#F4A28C]/20', isActive);
+        el.classList.toggle('border-[#F4A28C]', isActive);
+        el.classList.toggle('text-[#F9C5B4]', isActive);
+      });
+
+      document.querySelectorAll('.thumb-item').forEach((el) => {
+        const pNum = parseInt(el.dataset.page, 10);
+        const isActive = state.isSpread && !isSoloCover
+          ? (pNum === left || pNum === right)
+          : pNum === state.currentPage;
+        el.classList.toggle('ring-2', isActive);
+        el.classList.toggle('ring-[#F4A28C]', isActive);
+        el.classList.toggle('scale-105', isActive);
+        if (isActive && state.thumbsOpen) {
+          el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+      });
+    }
+
+    function renderTOCAndSearch() {
+      const q = state.searchQuery.trim().toLowerCase();
+      DOM.tocList.innerHTML = '';
+
+      let filtered = PAGES;
+      if (q.length >= 2) {
+        filtered = PAGES.filter((p) => p.plainText.toLowerCase().includes(q));
+        DOM.sidebarTitle.textContent = 'Hasil Pencarian';
+        DOM.searchResultsHeader.classList.remove('hidden');
+        DOM.searchMatchCount.textContent = `${filtered.length} halaman cocok`;
+      } else {
+        DOM.sidebarTitle.textContent = `Daftar Isi (${TOTAL_PAGES} Halaman)`;
+        DOM.searchResultsHeader.classList.add('hidden');
+      }
+
+      if (filtered.length === 0) {
+        DOM.tocList.innerHTML = `
+          <div class="p-4 text-center text-xs text-slate-400">
+            Tidak ditemukan kata kunci "<span class="text-[#F9C5B4]">${state.searchQuery}</span>".
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach((p) => {
+        const btn = document.createElement('button');
+        btn.dataset.page = p.num;
+        btn.className = 'toc-item w-full text-left p-2.5 rounded-lg border border-transparent hover:bg-[#132A4A]/80 transition flex items-start gap-2.5 text-slate-300';
+
+        let snippetHTML = '';
+        if (q.length >= 2) {
+          const idx = p.plainText.toLowerCase().indexOf(q);
+          if (idx !== -1) {
+            const start = Math.max(0, idx - 28);
+            const end = Math.min(p.plainText.length, idx + q.length + 45);
+            const rawSnippet = (start > 0 ? '...' : '') + p.plainText.slice(start, end) + (end < p.plainText.length ? '...' : '');
+            snippetHTML = `<p class="text-[10px] text-slate-400 mt-1 line-clamp-2">${highlightHTML(rawSnippet, state.searchQuery)}</p>`;
+          }
+        }
+
+        const badgeClass = p.isInteractive
+          ? 'bg-[#F4A28C] text-[#0B1E3D]'
+          : 'bg-[#132A4A] text-[#F9C5B4]';
+
+        btn.innerHTML = `
+          <span class="w-6 h-6 rounded ${badgeClass} font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
+            ${p.num}
+          </span>
+          <div class="min-w-0 flex-1">
+            <span class="text-[9.5px] uppercase tracking-wider text-[#F4A28C] block">${p.section}</span>
+            <span class="text-xs font-medium block truncate">${p.title}</span>
+            ${snippetHTML}
+          </div>
+        `;
+
+        btn.addEventListener('click', () => {
+          goToPage(p.num);
+          if (window.innerWidth < 768) {
+            toggleTOC(false);
+          }
+        });
+
+        DOM.tocList.appendChild(btn);
+      });
+
+      updateControlsUI();
+    }
+
+    function renderThumbnails() {
+      DOM.thumbnailStrip.innerHTML = '';
+      PAGES.forEach((p) => {
+        const card = document.createElement('button');
+        card.dataset.page = p.num;
+        card.className = `thumb-item shrink-0 w-20 h-24 rounded-lg border border-slate-700 p-1.5 flex flex-col justify-between text-left transition transform hover:border-[#F4A28C] ${
+          p.isCover || p.isBackCover
+            ? 'bg-gradient-to-br from-[#0B1E3D] to-[#132A4A] text-white'
+            : p.isInteractive
+            ? 'bg-[#FDECE7] text-[#0B1E3D]'
+            : 'bg-[#FFFBF8] text-slate-800'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex justify-between items-center w-full">
+            <span class="text-[9px] font-bold px-1 rounded ${
+              p.isCover || p.isBackCover ? 'bg-[#F4A28C] text-[#0B1E3D]' : 'bg-[#0B1E3D] text-[#F9C5B4]'
+            }">${p.num}</span>
+            <span class="text-[8px] opacity-75 truncate max-w-[44px]">${p.section}</span>
+          </div>
+          <p class="text-[9px] font-semibold leading-tight line-clamp-3">${p.title}</p>
+        `;
+
+        card.addEventListener('click', () => goToPage(p.num));
+        DOM.thumbnailStrip.appendChild(card);
+      });
+    }
+
+    function toggleTOC(forceState) {
+      state.tocOpen = typeof forceState === 'boolean' ? forceState : !state.tocOpen;
+      if (state.tocOpen) {
+        DOM.tocSidebar.classList.remove('-ml-72', 'sm:-ml-80');
+      } else {
+        DOM.tocSidebar.classList.add('-ml-72', 'sm:-ml-80');
+      }
+      setTimeout(updateBookDimensions, 310);
+    }
+
+    function handleSearch(val) {
+      state.searchQuery = val;
+      DOM.searchInputDesktop.value = val;
+      DOM.searchInputMobile.value = val;
+      DOM.btnClearSearchDesktop.classList.toggle('hidden', val.length === 0);
+
+      if (val.trim().length >= 2 && !state.tocOpen) {
+        toggleTOC(true);
+      }
+      renderTOCAndSearch();
+      renderBook();
+    }
+
+    function setZoom(newZoom) {
+      state.zoom = Math.max(0.7, Math.min(1.6, Number(newZoom.toFixed(2))));
+      DOM.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+      DOM.bookWrapper.style.transform = `scale(${state.zoom})`;
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    document.getElementById('btnToggleTOC').addEventListener('click', () => toggleTOC());
+    document.getElementById('btnCloseTOC').addEventListener('click', () => toggleTOC(false));
+
+    document.getElementById('btnJumpInteractive').addEventListener('click', () => {
+      goToPage(23);
+      showToast('Membuka Lab Fitur Interaktif (Halaman 23–25)');
+    });
+
+    document.getElementById('btnToggleThumbs').addEventListener('click', () => {
+      state.thumbsOpen = !state.thumbsOpen;
+      DOM.thumbnailDrawer.classList.toggle('hidden', !state.thumbsOpen);
+      updateBookDimensions();
+      updateControlsUI();
+    });
+
+    document.getElementById('btnToggleSound').addEventListener('click', () => {
+      paperAudio.enabled = !paperAudio.enabled;
+      document.getElementById('iconSoundOn').classList.toggle('hidden', !paperAudio.enabled);
+      document.getElementById('iconSoundOff').classList.toggle('hidden', paperAudio.enabled);
+      showToast(paperAudio.enabled ? 'Suara membalik kertas: Aktif' : 'Suara membalik kertas: Nonaktif');
+      if (paperAudio.enabled) paperAudio.playFlip();
+    });
+
+    document.getElementById('btnViewMode').addEventListener('click', () => {
+      state.isSpread = !state.isSpread;
+      DOM.viewModeLabel.textContent = state.isSpread ? '2 Halaman' : '1 Halaman';
+      showToast(state.isSpread ? 'Mode Buku Terbuka (2 Halaman)' : 'Mode Halaman Tunggal (1 Halaman)');
+      renderBook();
+    });
+
+    document.getElementById('btnFullscreen').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {
+          showToast('Browser membatasi mode layar penuh');
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    });
+
+    document.getElementById('btnFirst').addEventListener('click', () => goToPage(1));
+    document.getElementById('btnLast').addEventListener('click', () => goToPage(TOTAL_PAGES));
+    document.getElementById('btnPrev').addEventListener('click', flipPrev);
+    document.getElementById('btnNext').addEventListener('click', flipNext);
+    document.getElementById('btnPrevBig').addEventListener('click', flipPrev);
+    document.getElementById('btnNextBig').addEventListener('click', flipNext);
+
+    document.getElementById('pageJumpForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const raw = DOM.pageInput.value.split('-')[0].trim();
+      const target = parseInt(raw, 10);
+      if (!isNaN(target) && target >= 1 && target <= TOTAL_PAGES) {
+        goToPage(target);
+      } else {
+        showToast(`Masukkan nomor halaman 1 sampai ${TOTAL_PAGES}`);
+        updateControlsUI();
+      }
+    });
+
+    document.getElementById('btnZoomIn').addEventListener('click', () => setZoom(state.zoom + 0.15));
+    document.getElementById('btnZoomOut').addEventListener('click', () => setZoom(state.zoom - 0.15));
+    document.getElementById('btnZoomReset').addEventListener('click', () => setZoom(1.0));
+
+    DOM.searchInputDesktop.addEventListener('input', (e) => handleSearch(e.target.value));
+    DOM.searchInputMobile.addEventListener('input', (e) => handleSearch(e.target.value));
+    DOM.btnClearSearchDesktop.addEventListener('click', () => handleSearch(''));
+    document.getElementById('btnClearSearchMobile').addEventListener('click', () => handleSearch(''));
+    document.getElementById('btnResetSearchSidebar').addEventListener('click', () => handleSearch(''));
+    document.getElementById('btnMobileSearch').addEventListener('click', () => {
+      DOM.mobileSearchDrawer.classList.toggle('hidden');
+      if (!DOM.mobileSearchDrawer.classList.contains('hidden')) {
+        DOM.searchInputMobile.focus();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (e.key === 'ArrowRight') flipNext();
+      if (e.key === 'ArrowLeft') flipPrev();
+    });
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    DOM.bookViewport.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+      touchStartY = e.changedTouches[0].screenY;
+    }, { passive: true });
+
+    DOM.bookViewport.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].screenX - touchStartX;
+      const dy = e.changedTouches[0].screenY - touchStartY;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx < 0) flipNext();
+        else flipPrev();
+      }
+    }, { passive: true });
+
+    function checkResponsiveMode() {
+      const shouldSpread = window.innerWidth >= 820;
+      if (state.isSpread !== shouldSpread) {
+        state.isSpread = shouldSpread;
+        DOM.viewModeLabel.textContent = state.isSpread ? '2 Halaman' : '1 Halaman';
+        renderBook();
+      } else {
+        updateBookDimensions();
+      }
+    }
+
+    window.addEventListener('resize', checkResponsiveMode);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      state.isSpread = window.innerWidth >= 820;
+      DOM.viewModeLabel.textContent = state.isSpread ? '2 Halaman' : '1 Halaman';
+      renderTOCAndSearch();
+      renderThumbnails();
+      renderBook();
+    });
+  </script>
+</body>
+</html>
